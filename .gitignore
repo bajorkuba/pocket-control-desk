@@ -13,3 +13,4 @@ gateway.local.json
 .env
 # Local scratch
 *.log
+test/native/third_party/
