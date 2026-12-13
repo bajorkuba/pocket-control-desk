@@ -1,0 +1,14 @@
+# Pocket Control Deck partition table for the 16 MB flash of the M5Stack Core2 v1.3.
+# - Two 4 MB application slots for OTA updates (A/B) with software rollback.
+# - ~7.9 MB LittleFS for configuration, backups, icons and optional web assets.
+#   (Partition label "spiffs" is what Arduino's LittleFS.begin() and PlatformIO's
+#    uploadfs target look for; the filesystem itself is LittleFS.)
+# - NVS for credentials/state, kept separate from the configuration file.
+# - Core dump partition for post-mortem crash analysis.
+# Name,    Type, SubType,  Offset,   Size
+nvs,       data, nvs,      0x9000,   0x5000
+otadata,   data, ota,      0xe000,   0x2000
+app0,      app,  ota_0,    0x10000,  0x400000
+app1,      app,  ota_1,    0x410000, 0x400000
+spiffs,    data, spiffs,   0x810000, 0x7E0000
+coredump,  data, coredump, 0xFF0000, 0x10000

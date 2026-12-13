@@ -1,0 +1,312 @@
+{
+  "schema": 1,
+  "meta": {
+    "name": "Pocket Control Deck default",
+    "description": "HOME, EVENT and CUSTOM profiles with placeholder entity ids. Demo mode is on until you configure real backends."
+  },
+  "device": {
+    "name": "Pocket Control Deck",
+    "hostname": "pocketdeck",
+    "timezone": "CET-1CEST,M3.5.0,M10.5.0/3",
+    "ntp": ["pool.ntp.org", "time.google.com"]
+  },
+  "display": { "brightness": 70, "dim_brightness": 12, "accent": "#3D8BFF", "show_page_dots": true, "transitions": true },
+  "power": {
+    "mode": "home",
+    "home": { "dim_after_s": 20, "off_after_s": 45, "sleep_after_min": 0, "lift_to_wake": true, "wifi_power_save": true },
+    "event": { "dim_after_s": 180, "off_after_s": 0, "sleep_after_min": 0, "lift_to_wake": false, "wifi_power_save": false },
+    "low_battery_pct": 15,
+    "critical_battery_pct": 5,
+    "stay_awake_on_usb": false,
+    "battery_mah": 500
+  },
+  "feedback": { "haptics": true, "haptic_strength": 160, "sound": false, "volume": 35, "connection_alerts": true },
+  "navigation": {
+    "swipe": true,
+    "remember_last_page": true,
+    "favourite": { "profile": "home", "page": "lights" },
+    "long_press_ms": 550,
+    "press_delay_ms": 70,
+    "nav_lockout_ms": 250,
+    "lock_on_sleep": false
+  },
+  "network": { "http_timeout_ms": 3000, "connect_timeout_ms": 2500, "mdns": true },
+  "web": { "access": "always" },
+  "ota": { "arduino_ota": false },
+  "demo": { "enabled": true, "simulate_failures": true, "simulate_battery": false },
+  "backends": {
+    "home_assistant": { "enabled": true, "url": "http://homeassistant.local:8123", "ca_file": "", "insecure_tls": false, "ping_interval_s": 20 },
+    "companion": [
+      { "id": "main", "host": "192.168.1.50", "port": 8000,
+        "satellite": { "enabled": false, "port": 16622, "columns": 4, "rows": 2, "bitmaps": "off", "bitmap_size": 72 } }
+    ],
+    "osc": [
+      { "id": "resolume", "host": "192.168.1.60", "port": 7000 },
+      { "id": "touchdesigner", "host": "192.168.1.61", "port": 10000 }
+    ],
+    "obs": [ { "id": "obs", "host": "192.168.1.80", "port": 4455, "enabled": false } ],
+    "http": [
+      { "id": "bridge", "base_url": "http://192.168.1.70:8080", "headers": { "Authorization": "Bearer ${secret:bridge_token}" } }
+    ],
+    "mqtt": { "enabled": false, "host": "192.168.1.10", "port": 1883, "tls": false, "client_id": "", "base_topic": "pocketdeck" },
+    "gateway": []
+  },
+  "active_profile": "home",
+  "profiles": [
+    {
+      "id": "home",
+      "name": "HOME",
+      "accent": "#3D8BFF",
+      "pages": [
+        {
+          "id": "air", "title": "Air Quality", "icon": "air", "layout": "sensor",
+          "widgets": [
+            { "id": "pm25", "type": "sensor", "x": 0, "y": 0, "label": "PM2.5", "icon": "air", "entity": "sensor.air_quality_pm25", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 9, "color": "#2ECC71", "label": "Good" }, { "max": 35.4, "color": "#F5C451", "label": "Moderate" }, { "max": 55.4, "color": "#F5A623", "label": "Poor" }, { "color": "#FF4D4F", "label": "Unhealthy" } ] },
+            { "id": "pm10", "type": "sensor", "x": 1, "y": 0, "label": "PM10", "icon": "air", "entity": "sensor.air_quality_pm10", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 54, "color": "#2ECC71", "label": "Good" }, { "max": 154, "color": "#F5C451", "label": "Moderate" }, { "max": 254, "color": "#F5A623", "label": "Poor" }, { "color": "#FF4D4F", "label": "Unhealthy" } ] },
+            { "id": "pm1", "type": "sensor", "x": 2, "y": 0, "label": "PM1.0", "icon": "air", "entity": "sensor.air_quality_pm1", "decimals": 0, "stale_after_s": 900,
+              "visible_if": [ { "exists": "sensor.air_quality_pm1" } ], "hide_when_unsupported": false,
+              "thresholds": [ { "max": 10, "color": "#2ECC71", "label": "Good" }, { "max": 25, "color": "#F5C451", "label": "Moderate" }, { "color": "#FF4D4F", "label": "High" } ] },
+            { "id": "co2", "type": "sensor", "x": 3, "y": 0, "label": "CO₂", "icon": "cloud", "entity": "sensor.air_quality_co2", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 800, "color": "#2ECC71", "label": "Good" }, { "max": 1000, "color": "#F5C451", "label": "Fair" }, { "max": 1400, "color": "#F5A623", "label": "Poor" }, { "color": "#FF4D4F", "label": "Ventilate" } ] },
+            { "id": "voc", "type": "sensor", "x": 0, "y": 1, "label": "VOC", "icon": "leaf", "entity": "sensor.air_quality_voc", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 220, "color": "#2ECC71", "label": "Good" }, { "max": 660, "color": "#F5C451", "label": "Moderate" }, { "color": "#FF4D4F", "label": "High" } ] },
+            { "id": "temp", "type": "sensor", "x": 1, "y": 1, "label": "Temp", "icon": "thermometer", "entity": "sensor.air_quality_temperature", "decimals": 1, "stale_after_s": 900,
+              "thresholds": [ { "max": 18, "color": "#4FA3FF", "label": "Cold" }, { "max": 24.5, "color": "#2ECC71", "label": "Comfort" }, { "max": 27, "color": "#F5A623", "label": "Warm" }, { "color": "#FF4D4F", "label": "Hot" } ] },
+            { "id": "hum", "type": "sensor", "x": 2, "y": 1, "label": "Humidity", "icon": "droplet", "entity": "sensor.air_quality_humidity", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 30, "color": "#F5A623", "label": "Dry" }, { "max": 60, "color": "#2ECC71", "label": "Good" }, { "max": 70, "color": "#F5A623", "label": "Humid" }, { "color": "#FF4D4F", "label": "Wet" } ] },
+            { "id": "aqi", "type": "sensor", "x": 3, "y": 1, "label": "AQI", "icon": "gauge", "entity": "sensor.air_quality_aqi", "decimals": 0, "stale_after_s": 1800,
+              "visible_if": [ { "exists": "sensor.air_quality_aqi" } ], "hide_when_unsupported": false,
+              "thresholds": [ { "max": 50, "color": "#2ECC71", "label": "Good" }, { "max": 100, "color": "#F5C451", "label": "Moderate" }, { "max": 150, "color": "#F5A623", "label": "Sensitive" }, { "max": 200, "color": "#FF4D4F", "label": "Unhealthy" }, { "color": "#B07CFF", "label": "Very bad" } ] },
+            { "id": "pm25_graph", "type": "graph", "x": 0, "y": 2, "w": 2, "label": "PM2.5 · 1 h", "entity": "sensor.air_quality_pm25", "period": "1h",
+              "thresholds": [ { "max": 9, "color": "#2ECC71" }, { "max": 35.4, "color": "#F5C451" }, { "color": "#FF4D4F" } ] },
+            { "id": "purifier", "type": "toggle", "x": 2, "y": 2, "label": "Purifier", "icon": "purifier", "entity": "fan.air_purifier", "color": "#2ECC71",
+              "visible_if": [ { "exists": "fan.air_purifier" } ] },
+            { "id": "purifier_page", "type": "nav", "x": 3, "y": 2, "label": "Purifier", "icon": "chevron_right", "action": { "type": "nav", "to": "page:purifier" },
+              "visible_if": [ { "exists": "fan.air_purifier" } ] }
+          ]
+        },
+        {
+          "id": "purifier", "title": "Air Purifier", "icon": "purifier", "layout": "3x2",
+          "widgets": [
+            { "id": "power", "type": "toggle", "x": 0, "y": 0, "label": "Power", "icon": "power", "entity": "fan.air_purifier", "color": "#2ECC71" },
+            { "id": "auto", "type": "button", "x": 1, "y": 0, "label": "Auto", "icon": "refresh", "entity": "fan.air_purifier", "attribute": "preset_mode", "value": "Auto",
+              "action": { "type": "ha", "service": "fan.set_preset_mode", "target": { "entity_id": "fan.air_purifier" }, "data": { "preset_mode": "Auto" } },
+              "visible_if": [ { "attr_contains": { "entity": "fan.air_purifier", "attr": "preset_modes", "value": "Auto" } } ] },
+            { "id": "sleep", "type": "button", "x": 2, "y": 0, "label": "Sleep", "icon": "moon", "entity": "fan.air_purifier", "attribute": "preset_mode", "value": "Sleep",
+              "action": { "type": "ha", "service": "fan.set_preset_mode", "target": { "entity_id": "fan.air_purifier" }, "data": { "preset_mode": "Sleep" } },
+              "visible_if": [ { "attr_contains": { "entity": "fan.air_purifier", "attr": "preset_modes", "value": "Sleep" } } ] },
+            { "id": "speed", "type": "slider", "x": 0, "y": 1, "label": "Fan speed", "icon": "fan", "entity": "fan.air_purifier", "attribute": "percentage", "unit": "%", "min": 0, "max": 100, "step": 10,
+              "visible_if": [ { "feature": { "entity": "fan.air_purifier", "bit": 1 } } ] },
+            { "id": "mode", "type": "text", "x": 1, "y": 1, "label": "Mode", "icon": "info", "entity": "fan.air_purifier", "attribute": "preset_mode",
+              "visible_if": [ { "feature": { "entity": "fan.air_purifier", "bit": 8 } } ] },
+            { "id": "filter", "type": "gauge", "x": 2, "y": 1, "label": "Filter", "icon": "purifier", "entity": "sensor.air_purifier_filter_life", "unit": "%", "min": 0, "max": 100,
+              "thresholds": [ { "max": 10, "color": "#FF4D4F" }, { "max": 25, "color": "#F5A623" }, { "color": "#2ECC71" } ],
+              "visible_if": [ { "exists": "sensor.air_purifier_filter_life" } ] }
+          ]
+        },
+        {
+          "id": "vacuum", "title": "Roborock", "icon": "vacuum", "layout": "mixed",
+          "widgets": [
+            { "id": "status", "type": "status", "x": 0, "y": 0, "w": 2, "label": "Roborock", "icon": "vacuum", "entity": "vacuum.roborock_s8", "sublabel": "Suction {attr:fan_speed}",
+              "states": [ { "state": "cleaning", "color": "#2ECC71", "text": "Cleaning" }, { "state": "docked", "color": "#4FA3FF", "text": "Docked" },
+                          { "state": "returning", "color": "#F5C451", "text": "Returning" }, { "state": "paused", "color": "#F5A623", "text": "Paused" },
+                          { "state": "error", "color": "#FF4D4F", "text": "Error" }, { "state": "idle", "color": "#9AA3B5", "text": "Idle" } ] },
+            { "id": "battery", "type": "gauge", "x": 2, "y": 0, "label": "Battery", "entity": "vacuum.roborock_s8", "attribute": "battery_level", "unit": "%", "min": 0, "max": 100,
+              "thresholds": [ { "max": 20, "color": "#FF4D4F" }, { "max": 40, "color": "#F5A623" }, { "color": "#2ECC71" } ] },
+            { "id": "progress", "type": "progress", "x": 3, "y": 0, "label": "Progress", "entity": "sensor.roborock_s8_cleaning_progress", "unit": "%", "min": 0, "max": 100,
+              "visible_if": [ { "exists": "sensor.roborock_s8_cleaning_progress" } ] },
+            { "id": "start", "type": "button", "x": 0, "y": 1, "label": "Start", "icon": "play", "color": "#2ECC71", "entity": "vacuum.roborock_s8", "expect_state_change": true, "confirm_timeout_ms": 15000,
+              "action": { "type": "ha", "service": "vacuum.start", "target": { "entity_id": "vacuum.roborock_s8" } },
+              "states": [ { "state": "paused", "label": "Resume" }, { "state": "cleaning", "label": "Cleaning" } ],
+              "visible_if": [ { "feature": { "entity": "vacuum.roborock_s8", "bit": 8192 } } ] },
+            { "id": "pause", "type": "button", "x": 1, "y": 1, "label": "Pause", "icon": "pause", "entity": "vacuum.roborock_s8", "value": "paused", "confirm_timeout_ms": 15000,
+              "action": { "type": "ha", "service": "vacuum.pause", "target": { "entity_id": "vacuum.roborock_s8" } },
+              "visible_if": [ { "feature": { "entity": "vacuum.roborock_s8", "bit": 4 } } ] },
+            { "id": "stop", "type": "button", "x": 2, "y": 1, "label": "Stop", "icon": "stop", "entity": "vacuum.roborock_s8", "value": "idle", "confirm_timeout_ms": 15000,
+              "action": { "type": "ha", "service": "vacuum.stop", "target": { "entity_id": "vacuum.roborock_s8" } },
+              "visible_if": [ { "feature": { "entity": "vacuum.roborock_s8", "bit": 8 } } ] },
+            { "id": "dock", "type": "button", "x": 3, "y": 1, "label": "Dock", "icon": "dock", "entity": "vacuum.roborock_s8", "value": "returning", "confirm_timeout_ms": 15000,
+              "action": { "type": "ha", "service": "vacuum.return_to_base", "target": { "entity_id": "vacuum.roborock_s8" } },
+              "visible_if": [ { "feature": { "entity": "vacuum.roborock_s8", "bit": 16 } } ] },
+            { "id": "suction", "type": "select", "x": 0, "y": 2, "label": "Suction", "icon": "fan", "entity": "vacuum.roborock_s8", "attribute": "fan_speed",
+              "visible_if": [ { "feature": { "entity": "vacuum.roborock_s8", "bit": 32 } } ] },
+            { "id": "mop", "type": "select", "x": 1, "y": 2, "label": "Mop mode", "icon": "mop", "entity": "select.roborock_s8_mop_mode",
+              "visible_if": [ { "exists": "select.roborock_s8_mop_mode" } ] },
+            { "id": "error", "type": "text", "x": 2, "y": 2, "label": "Error", "icon": "warning", "entity": "sensor.roborock_s8_vacuum_error",
+              "states": [ { "state": "none", "color": "#2ECC71", "text": "No error" }, { "state": "*", "color": "#FF4D4F" } ],
+              "visible_if": [ { "exists": "sensor.roborock_s8_vacuum_error" } ] },
+            { "id": "rooms", "type": "nav", "x": 3, "y": 2, "label": "Rooms", "icon": "map", "action": { "type": "nav", "to": "page:rooms" } }
+          ]
+        },
+        {
+          "id": "rooms", "title": "Rooms", "icon": "map", "layout": "4x3",
+          "widgets": [
+            { "id": "kitchen", "type": "chip", "x": 0, "y": 0, "label": "Kitchen", "icon": "kitchen", "group": "rooms", "value": "kitchen", "segments": [16] },
+            { "id": "living", "type": "chip", "x": 1, "y": 0, "label": "Living room", "icon": "sofa", "group": "rooms", "value": "living_room", "segments": [17] },
+            { "id": "office", "type": "chip", "x": 2, "y": 0, "label": "Office", "icon": "monitor", "group": "rooms", "value": "office", "segments": [18] },
+            { "id": "bedroom", "type": "chip", "x": 3, "y": 0, "label": "Bedroom", "icon": "bed", "group": "rooms", "value": "bedroom", "segments": [19] },
+            { "id": "hallway", "type": "chip", "x": 0, "y": 1, "label": "Hallway", "icon": "door", "group": "rooms", "value": "hallway", "segments": [20] },
+            { "id": "bathroom", "type": "chip", "x": 1, "y": 1, "label": "Bathroom", "icon": "bath", "group": "rooms", "value": "bathroom", "segments": [21] },
+            { "id": "empty", "type": "button", "x": 2, "y": 1, "label": "Empty bin", "icon": "trash",
+              "action": { "type": "ha_script", "script": "script.roborock_empty_dustbin" },
+              "visible_if": [ { "exists": "script.roborock_empty_dustbin" } ] },
+            { "id": "wash", "type": "button", "x": 3, "y": 1, "label": "Wash mop", "icon": "water",
+              "action": { "type": "ha_script", "script": "script.roborock_wash_mop" },
+              "visible_if": [ { "exists": "script.roborock_wash_mop" } ] },
+            { "id": "clean", "type": "button", "x": 0, "y": 2, "w": 3, "label": "Clean selected rooms", "icon": "broom", "color": "#2ECC71",
+              "entity": "vacuum.roborock_s8", "value": "cleaning", "confirm_timeout_ms": 20000,
+              "action": { "type": "ha", "service": "vacuum.clean_area", "target": { "entity_id": "vacuum.roborock_s8" }, "data": { "cleaning_area_id": "${group:rooms}" } } },
+            { "id": "clear", "type": "button", "x": 3, "y": 2, "label": "Clear", "icon": "close", "expect_state_change": false,
+              "action": { "type": "local", "command": "clear_group", "group": "rooms" } }
+          ]
+        },
+        {
+          "id": "lights", "title": "Lights", "icon": "bulb", "layout": "4x3",
+          "widgets": [
+            { "id": "office", "type": "toggle", "x": 0, "y": 0, "label": "Office", "icon": "monitor", "entity": "light.office", "color": "#FFC940" },
+            { "id": "living", "type": "toggle", "x": 1, "y": 0, "label": "Living room", "icon": "sofa", "entity": "light.living_room", "color": "#FFC940" },
+            { "id": "kitchen", "type": "toggle", "x": 2, "y": 0, "label": "Kitchen", "icon": "kitchen", "entity": "light.kitchen", "color": "#FFC940" },
+            { "id": "group", "type": "toggle", "x": 3, "y": 0, "label": "Downstairs", "icon": "bulb", "entity": "light.downstairs", "color": "#FFC940" },
+            { "id": "bri", "type": "slider", "x": 0, "y": 1, "w": 2, "label": "Living room", "icon": "sun", "entity": "light.living_room", "attribute": "brightness", "unit": "%", "min": 0, "max": 255, "step": 5 },
+            { "id": "ct", "type": "slider", "x": 2, "y": 1, "label": "White", "icon": "thermometer", "entity": "light.living_room", "attribute": "color_temp_kelvin", "unit": "K", "min": 2200, "max": 6500, "step": 100,
+              "action": { "type": "ha", "service": "light.turn_on", "target": { "entity_id": "light.living_room" }, "data": { "color_temp_kelvin": "${value}" } },
+              "visible_if": [ { "attr_contains": { "entity": "light.living_room", "attr": "supported_color_modes", "value": "color_temp" } } ] },
+            { "id": "colour", "type": "select", "x": 3, "y": 1, "label": "Colour", "icon": "palette", "entity": "light.living_room", "attribute": "color_mode",
+              "options": [
+                { "label": "Warm", "value": "warm", "action": { "type": "ha", "service": "light.turn_on", "target": { "entity_id": "light.living_room" }, "data": { "color_temp_kelvin": 2700 } } },
+                { "label": "Daylight", "value": "day", "action": { "type": "ha", "service": "light.turn_on", "target": { "entity_id": "light.living_room" }, "data": { "color_temp_kelvin": 5000 } } },
+                { "label": "Red", "value": "red", "action": { "type": "ha", "service": "light.turn_on", "target": { "entity_id": "light.living_room" }, "data": { "rgb_color": [255, 40, 30] } } },
+                { "label": "Blue", "value": "blue", "action": { "type": "ha", "service": "light.turn_on", "target": { "entity_id": "light.living_room" }, "data": { "rgb_color": [40, 90, 255] } } }
+              ],
+              "visible_if": [ { "attr_contains": { "entity": "light.living_room", "attr": "supported_color_modes", "value": "hs" } } ] },
+            { "id": "s_office", "type": "button", "x": 0, "y": 2, "label": "Office", "icon": "monitor", "action": { "type": "ha_scene", "scene": "scene.office" } },
+            { "id": "s_living", "type": "button", "x": 1, "y": 2, "label": "Living room", "icon": "sofa", "action": { "type": "ha_scene", "scene": "scene.living_room" } },
+            { "id": "s_evening", "type": "button", "x": 2, "y": 2, "label": "Evening", "icon": "moon", "color": "#B07CFF", "action": { "type": "ha_scene", "scene": "scene.evening" } },
+            { "id": "all_off", "type": "button", "x": 3, "y": 2, "label": "All off", "icon": "power", "color": "#FF4D4F", "guard": "confirm", "confirm_text": "Turn off all lights?",
+              "action": { "type": "ha", "service": "light.turn_off", "target": { "entity_id": "all" } } }
+          ]
+        },
+        {
+          "id": "mixed", "title": "Dashboard", "icon": "grid", "layout": "4x2",
+          "widgets": [
+            { "id": "office_light", "type": "toggle", "x": 0, "y": 0, "label": "Office", "icon": "bulb", "entity": "light.office", "color": "#FFC940" },
+            { "id": "pm25", "type": "sensor", "x": 1, "y": 0, "label": "PM2.5", "icon": "air", "entity": "sensor.air_quality_pm25", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 9, "color": "#2ECC71", "label": "Good" }, { "max": 35.4, "color": "#F5C451", "label": "Moderate" }, { "color": "#FF4D4F", "label": "Poor" } ] },
+            { "id": "kitchen_clean", "type": "button", "x": 2, "y": 0, "label": "Clean kitchen", "icon": "vacuum", "entity": "vacuum.roborock_s8", "value": "cleaning", "confirm_timeout_ms": 20000,
+              "action": { "type": "ha", "service": "vacuum.clean_area", "target": { "entity_id": "vacuum.roborock_s8" }, "data": { "cleaning_area_id": ["kitchen"] } } },
+            { "id": "tv", "type": "toggle", "x": 3, "y": 0, "label": "TV", "icon": "tv", "entity": "media_player.tv", "color": "#4FA3FF" },
+            { "id": "evening", "type": "button", "x": 0, "y": 1, "label": "Evening", "icon": "moon", "color": "#B07CFF", "action": { "type": "ha_scene", "scene": "scene.evening" } },
+            { "id": "music", "type": "button", "x": 1, "y": 1, "label": "Music", "icon": "play", "entity": "media_player.living_room_speaker", "color": "#2ECC71",
+              "action": { "type": "ha", "service": "media_player.media_play_pause", "target": { "entity_id": "media_player.living_room_speaker" } },
+              "states": [ { "state": "playing", "icon": "pause", "label": "{attr:media_title}" }, { "state": "paused|idle|off", "icon": "play", "label": "Music" } ] },
+            { "id": "intro", "type": "button", "x": 2, "y": 1, "label": "Intro cue", "icon": "play_circle", "color": "#3D8BFF",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 0, "column": 0, "mode": "press" } },
+            { "id": "chime", "type": "button", "x": 3, "y": 1, "label": "Chime", "icon": "broadcast",
+              "action": { "type": "mqtt", "topic": "home/chime/play", "payload": "ding", "qos": 0, "retain": false } }
+          ]
+        },
+        { "id": "settings", "title": "Settings", "icon": "gear", "kind": "settings" }
+      ]
+    },
+    {
+      "id": "event",
+      "name": "EVENT",
+      "accent": "#FF7A1A",
+      "pages": [
+        {
+          "id": "show", "title": "Show", "icon": "play_circle", "layout": "4+1",
+          "widgets": [
+            { "id": "intro", "type": "button", "x": 0, "y": 0, "label": "INTRO", "icon": "play_circle", "color": "#3D8BFF",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 0, "column": 0, "mode": "press" } },
+            { "id": "loop", "type": "button", "x": 1, "y": 0, "label": "LOOP", "icon": "refresh", "color": "#00B8D9",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 0, "column": 1, "mode": "press" } },
+            { "id": "activation", "type": "button", "x": 0, "y": 1, "label": "START ACTIVATION", "icon": "sparkle", "color": "#2ECC71",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 0, "column": 2, "mode": "press" } },
+            { "id": "winner", "type": "button", "x": 1, "y": 1, "label": "WINNER", "icon": "trophy", "color": "#FFC940",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 0, "column": 3, "mode": "press" } },
+            { "id": "blackout", "type": "button", "x": 0, "y": 2, "w": 2, "label": "BLACKOUT", "icon": "block", "color": "#FF4D4F",
+              "guard": "hold", "confirm_text": "Hold to black out all outputs",
+              "action": { "type": "companion", "connection": "main", "page": 1, "row": 1, "column": 0, "mode": "press" } }
+          ]
+        },
+        { "id": "deck", "title": "Stream Deck", "icon": "grid", "kind": "satellite", "connection": "main" },
+        {
+          "id": "resolume", "title": "Resolume", "icon": "layers", "layout": "4x2",
+          "widgets": [
+            { "id": "c1", "type": "button", "x": 0, "y": 0, "label": "Clip 1", "icon": "film", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clips/1/connect", "args": [1] } },
+            { "id": "c2", "type": "button", "x": 1, "y": 0, "label": "Clip 2", "icon": "film", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clips/2/connect", "args": [1] } },
+            { "id": "c3", "type": "button", "x": 2, "y": 0, "label": "Clip 3", "icon": "film", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clips/3/connect", "args": [1] } },
+            { "id": "col", "type": "button", "x": 3, "y": 0, "label": "Column 1", "icon": "grid", "color": "#B07CFF",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/columns/1/connect", "args": [1] } },
+            { "id": "master", "type": "slider", "x": 0, "y": 1, "w": 2, "label": "Master", "icon": "sun", "min": 0, "max": 1, "step": 0.05, "decimals": 2,
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/master", "args": [ { "t": "f", "v": "${value}" } ] } },
+            { "id": "tap", "type": "button", "x": 2, "y": 1, "label": "Tap tempo", "icon": "dot",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/tempocontroller/tempotap", "args": [1] } },
+            { "id": "clear", "type": "button", "x": 3, "y": 1, "label": "Clear L1", "icon": "close", "color": "#FF4D4F", "guard": "confirm", "confirm_text": "Clear layer 1?",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clear", "args": [1] } }
+          ]
+        },
+        {
+          "id": "touchdesigner", "title": "TouchDesigner", "icon": "cube", "layout": "3x2",
+          "widgets": [
+            { "id": "cue1", "type": "button", "x": 0, "y": 0, "label": "Cue 1", "icon": "play", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/cue", "args": [1] } },
+            { "id": "cue2", "type": "button", "x": 1, "y": 0, "label": "Cue 2", "icon": "play", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/cue", "args": [2] } },
+            { "id": "flash", "type": "momentary", "x": 2, "y": 0, "label": "Flash (hold)", "icon": "bolt", "color": "#FFC940",
+              "action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/flash", "args": [1] },
+              "release_action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/flash", "args": [0] } },
+            { "id": "intensity", "type": "slider", "x": 0, "y": 1, "w": 2, "label": "Intensity", "icon": "sun", "min": 0, "max": 1, "step": 0.05, "decimals": 2,
+              "action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/intensity", "args": [ { "t": "f", "v": "${value}" } ] } },
+            { "id": "reset", "type": "button", "x": 2, "y": 1, "label": "Reset", "icon": "refresh", "color": "#FF4D4F", "guard": "confirm",
+              "action": { "type": "osc", "target": "touchdesigner", "address": "/pcd/reset", "args": [1] } }
+          ]
+        },
+        {
+          "id": "av", "title": "AV Control", "icon": "tv", "layout": "4x2",
+          "widgets": [
+            { "id": "scene_intro", "type": "button", "x": 0, "y": 0, "label": "OBS Intro", "icon": "camera", "entity": "obs:scene", "value": "Intro", "color": "#C81E1E",
+              "action": { "type": "obs", "connection": "obs", "request": "SetCurrentProgramScene", "data": { "sceneName": "Intro" } } },
+            { "id": "scene_main", "type": "button", "x": 1, "y": 0, "label": "OBS Main", "icon": "camera", "entity": "obs:scene", "value": "Main", "color": "#C81E1E",
+              "action": { "type": "obs", "connection": "obs", "request": "SetCurrentProgramScene", "data": { "sceneName": "Main" } } },
+            { "id": "rec", "type": "toggle", "x": 2, "y": 0, "label": "Record", "icon": "record", "entity": "obs:record", "color": "#FF4D4F",
+              "action": { "type": "obs", "connection": "obs", "request": "ToggleRecord" }, "guard": "confirm", "confirm_text": "Toggle OBS recording?" },
+            { "id": "stream", "type": "toggle", "x": 3, "y": 0, "label": "Stream", "icon": "broadcast", "entity": "obs:stream", "color": "#FF4D4F",
+              "action": { "type": "obs", "connection": "obs", "request": "ToggleStream" }, "guard": "hold", "confirm_text": "Hold to toggle streaming" },
+            { "id": "proj_on", "type": "button", "x": 0, "y": 1, "label": "Projector on", "icon": "power", "color": "#2ECC71",
+              "action": { "type": "tcp", "host": "192.168.1.90", "port": 4352, "payload": "%1POWR 1\r", "encoding": "text" } },
+            { "id": "proj_off", "type": "button", "x": 1, "y": 1, "label": "Projector off", "icon": "power", "color": "#FF4D4F", "guard": "confirm",
+              "action": { "type": "tcp", "host": "192.168.1.90", "port": 4352, "payload": "%1POWR 0\r", "encoding": "text" } },
+            { "id": "screen", "type": "button", "x": 2, "y": 1, "label": "Screen down", "icon": "arrow_down",
+              "action": { "type": "udp", "host": "192.168.1.91", "port": 9000, "payload": "SCREEN DOWN\n" } },
+            { "id": "house", "type": "button", "x": 3, "y": 1, "label": "House lights", "icon": "bulb",
+              "action": { "type": "http", "target": "bridge", "method": "POST", "url": "/cues/house-lights", "body": { "level": 40 } } }
+          ]
+        },
+        { "id": "settings", "title": "Settings", "icon": "gear", "kind": "settings" }
+      ]
+    },
+    {
+      "id": "custom",
+      "name": "CUSTOM",
+      "accent": "#2ECC71",
+      "pages": [
+        {
+          "id": "start", "title": "My page", "icon": "star", "layout": "3x2",
+          "widgets": [
+            { "id": "clock", "type": "clock", "x": 0, "y": 0, "w": 2, "label": "" },
+            { "id": "battery", "type": "battery", "x": 2, "y": 0, "label": "Battery", "entity": "local:battery" },
+            { "id": "home", "type": "nav", "x": 0, "y": 1, "label": "HOME", "icon": "home", "action": { "type": "nav", "to": "profile:home" } },
+            { "id": "event", "type": "nav", "x": 1, "y": 1, "label": "EVENT", "icon": "bolt", "action": { "type": "nav", "to": "profile:event" } },
+            { "id": "lock", "type": "button", "x": 2, "y": 1, "label": "Lock", "icon": "lock", "expect_state_change": false, "action": { "type": "local", "command": "lock" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

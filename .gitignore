@@ -1,0 +1,15 @@
+.pio/
+.vscode/
+build/
+test/native/build/
+*.pyc
+__pycache__/
+.DS_Store
+Thumbs.db
+# Never commit real credentials
+secrets.json
+*.secrets.json
+gateway.local.json
+.env
+# Local scratch
+*.log
