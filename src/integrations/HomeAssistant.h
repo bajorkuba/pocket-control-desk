@@ -67,7 +67,7 @@ class HaClient {
   WebSocketsClient ws_;
   StateStore* store_ = nullptr;
   ResultFn onResult_;
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
   Settings s_;
   bool reconfigure_ = false;
   std::atomic<State> state_{State::Disabled};

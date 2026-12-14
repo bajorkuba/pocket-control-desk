@@ -52,7 +52,7 @@ class SatelliteClient {
   uint32_t beginAt_ = 0, lastPing_ = 0, lastRx_ = 0, retryAt_ = 0;
   Backoff backoff_{1000, 30000};
   std::string api_, lastError_;
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
   std::vector<SatKeyView> keys_;
   struct Press {
     uint16_t key;

@@ -42,7 +42,7 @@ class ObsClient {
   bool reconfigure_ = false, started_ = false;
   std::atomic<LinkState> link_{LinkState::Off};
   std::string lastError_;
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
   std::map<std::string, std::pair<uint32_t, uint32_t>> pending_;  // requestId -> (reqId, sentAt)
   struct Out {
     uint32_t reqId;

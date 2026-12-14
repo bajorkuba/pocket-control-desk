@@ -44,7 +44,7 @@ class MqttClient {
   PubSubClient client_;
   Settings s_;
   std::string ca_, statusTopic_;
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
   bool reconfigure_ = false, enabled_ = false;
   std::atomic<LinkState> link_{LinkState::Off};
   std::string lastError_;

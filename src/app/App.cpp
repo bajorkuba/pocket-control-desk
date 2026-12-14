@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <esp_mac.h>
 #include <esp_random.h>
 #include <esp_task_wdt.h>
 #include <sys/time.h>
@@ -20,8 +21,8 @@ WebUi g_web;
 constexpr uint32_t kStableAfterMs = 60000;
 
 std::string macId() {
-  uint8_t mac[6];
-  WiFi.macAddress(mac);
+  uint8_t mac[6] = {0};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);  // factory MAC from eFuse; independent of Wi-Fi state
   char b[20];
   snprintf(b, sizeof(b), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   return b;

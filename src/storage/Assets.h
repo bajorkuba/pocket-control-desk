@@ -43,7 +43,7 @@ class IconStore {
     std::shared_ptr<const UserIcon> icon;
   };
   std::list<Entry> cache_;
-  SemaphoreHandle_t mu_ = nullptr;
+  SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
 };
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,17 @@
+{
+  "listen": { "host": "0.0.0.0", "port": 8443, "tls_cert": "gateway-cert.pem", "tls_key": "gateway-key.pem" },
+  "max_skew_s": 30,
+  "rate_limit_per_min": 60,
+  "backend_timeout_s": 3,
+  "devices": {
+    "showdeck-foh": { "token_sha256": "REPLACE_WITH_SHA256_FROM_--new-token", "allow": ["intro", "blackout", "house_lights"] },
+    "showdeck-stage": { "token_sha256": "REPLACE_WITH_ANOTHER_SHA256", "allow": ["intro"] }
+  },
+  "commands": {
+    "intro": { "type": "companion", "url": "http://10.0.10.5:8000/api/location/1/0/0/press" },
+    "blackout": { "type": "companion", "url": "http://10.0.10.5:8000/api/location/1/1/0/press" },
+    "house_lights": { "type": "ha", "url": "http://10.0.10.3:8123", "token_env": "HA_TOKEN", "service": "scene.turn_on",
+      "data": { "entity_id": "scene.house_lights_40" } },
+    "resolume_col2": { "type": "osc", "host": "10.0.10.20", "port": 7000, "address": "/composition/columns/2/connect", "args": [1] }
+  }
+}

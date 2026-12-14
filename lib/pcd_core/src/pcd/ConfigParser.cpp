@@ -824,8 +824,8 @@ void parseSettings(JsonObjectConst root, Settings& s, Report& r) {
   }
   JsonObjectConst net = root["network"];
   if (!net.isNull()) {
-    readNum(net, "http_timeout_ms", s.httpTimeoutMs, 300, 15000, r, "network");
-    readNum(net, "connect_timeout_ms", s.connectTimeoutMs, 300, 15000, r, "network");
+    readNum(net, "http_timeout_ms", s.httpTimeoutMs, 300, 10000, r, "network");
+    readNum(net, "connect_timeout_ms", s.connectTimeoutMs, 300, 10000, r, "network");
     readBool(net, "mdns", s.mdns, r, "network");
   }
   JsonObjectConst web = root["web"];

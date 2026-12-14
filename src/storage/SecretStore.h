@@ -40,7 +40,7 @@ class SecretStore {
  private:
   bool loadMap(std::string& json) const;
   bool saveMap(const std::string& json);
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
 };
 
 }  // namespace pcd

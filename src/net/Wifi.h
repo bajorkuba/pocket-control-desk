@@ -56,7 +56,7 @@ class WifiManager {
   uint32_t stateSince_ = 0, nextAttempt_ = 0, lastRssi_ = 0;
   Backoff backoff_{1000, 60000};
   std::string apSsid_, apPass_;
-  mutable SemaphoreHandle_t mu_ = nullptr;
+  mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
   std::string curSsid_, curIp_;
   bool reload_ = false;
 };

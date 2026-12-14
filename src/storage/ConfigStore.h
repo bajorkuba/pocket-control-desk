@@ -42,7 +42,7 @@ class ConfigStore {
 
  private:
   bool mounted_ = false;
-  SemaphoreHandle_t mu_ = nullptr;
+  SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
 };
 
 }  // namespace pcd
