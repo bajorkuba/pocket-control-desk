@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
 #include <esp_mac.h>
+#include <esp_sntp.h>
 #include <esp_random.h>
 #include <esp_task_wdt.h>
 #include <sys/time.h>
@@ -18,6 +19,8 @@ namespace pcd {
 
 namespace {
 WebUi g_web;
+std::atomic<bool> g_ntpSynced{false};
+void onTimeSync(struct timeval*) { g_ntpSynced = true; }
 constexpr uint32_t kStableAfterMs = 60000;
 
 std::string macId() {
@@ -103,6 +106,7 @@ void App::setup() {
 
   bootScreen("Starting network\xE2\x80\xA6");
   wifi_.begin(&secrets_, hostname_, cfgUi_->settings.mdns);
+  sntp_set_time_sync_notification_cb(onTimeSync);
   configTzTime(cfgUi_->settings.timezone.c_str(), cfgUi_->settings.ntpServers[0].c_str(),
                cfgUi_->settings.ntpServers.size() > 1 ? cfgUi_->settings.ntpServers[1].c_str() : nullptr);
   startTasks();
@@ -482,6 +486,16 @@ void App::loop() {
     setupShown_ = false;
   }
 
+  if (g_ntpSynced.exchange(false)) {
+    // Keep the RTC (UTC) in step with NTP so the clock survives offline events.
+    time_t t = time(nullptr);
+    struct tm utc;
+    gmtime_r(&t, &utc);
+    if (utc.tm_year >= 124) {
+      hal_.rtcSet(utc);
+      PCD_LOGI("app", "NTP time synchronised, RTC updated");
+    }
+  }
   applyPower(now);
   fb_.tick(now);
   devState_.tick(now);

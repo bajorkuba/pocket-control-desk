@@ -1,0 +1,1270 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://pocket-control-deck/schema/pcd-config.schema.json",
+ "title": "Pocket Control Deck configuration (schema 1)",
+ "description": "Authoritative validation is done by the firmware (lib/pcd_core/src/pcd/ConfigParser.cpp); this schema is for editors and CI. Secrets are never part of this file.",
+ "type": "object",
+ "required": [
+  "profiles"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "meta": {
+   "type": "object"
+  },
+  "device": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "maxLength": 48
+    },
+    "hostname": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9-]{1,32}$"
+    },
+    "timezone": {
+     "type": "string",
+     "description": "POSIX TZ string"
+    },
+    "ntp": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 3
+    }
+   }
+  },
+  "display": {
+   "type": "object",
+   "properties": {
+    "brightness": {
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 100
+    },
+    "dim_brightness": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "accent": {
+     "type": "string",
+     "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+    },
+    "show_page_dots": {
+     "type": "boolean"
+    },
+    "transitions": {
+     "type": "boolean"
+    }
+   }
+  },
+  "power": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "enum": [
+      "home",
+      "event"
+     ]
+    },
+    "home": {
+     "type": "object",
+     "properties": {
+      "dim_after_s": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "off_after_s": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "sleep_after_min": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "lift_to_wake": {
+       "type": "boolean"
+      },
+      "wifi_power_save": {
+       "type": "boolean"
+      }
+     }
+    },
+    "event": {
+     "type": "object",
+     "properties": {
+      "dim_after_s": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "off_after_s": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "sleep_after_min": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "lift_to_wake": {
+       "type": "boolean"
+      },
+      "wifi_power_save": {
+       "type": "boolean"
+      }
+     }
+    },
+    "low_battery_pct": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 50
+    },
+    "critical_battery_pct": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 30
+    },
+    "stay_awake_on_usb": {
+     "type": "boolean"
+    },
+    "battery_mah": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 10000
+    }
+   }
+  },
+  "feedback": {
+   "type": "object",
+   "properties": {
+    "haptics": {
+     "type": "boolean"
+    },
+    "haptic_strength": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 255
+    },
+    "sound": {
+     "type": "boolean"
+    },
+    "volume": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "connection_alerts": {
+     "type": "boolean"
+    }
+   }
+  },
+  "navigation": {
+   "type": "object",
+   "properties": {
+    "swipe": {
+     "type": "boolean"
+    },
+    "remember_last_page": {
+     "type": "boolean"
+    },
+    "lock_on_sleep": {
+     "type": "boolean"
+    },
+    "long_press_ms": {
+     "type": "integer",
+     "minimum": 250,
+     "maximum": 3000
+    },
+    "press_delay_ms": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 500
+    },
+    "nav_lockout_ms": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2000
+    },
+    "favourite": {
+     "type": "object",
+     "properties": {
+      "profile": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+      },
+      "page": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+      }
+     }
+    }
+   }
+  },
+  "network": {
+   "type": "object",
+   "properties": {
+    "http_timeout_ms": {
+     "type": "integer",
+     "minimum": 300,
+     "maximum": 10000
+    },
+    "connect_timeout_ms": {
+     "type": "integer",
+     "minimum": 300,
+     "maximum": 10000
+    },
+    "mdns": {
+     "type": "boolean"
+    }
+   }
+  },
+  "web": {
+   "type": "object",
+   "properties": {
+    "access": {
+     "enum": [
+      "always",
+      "on_demand"
+     ]
+    }
+   }
+  },
+  "ota": {
+   "type": "object",
+   "properties": {
+    "arduino_ota": {
+     "type": "boolean"
+    }
+   }
+  },
+  "demo": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "simulate_failures": {
+     "type": "boolean"
+    },
+    "simulate_battery": {
+     "type": "boolean"
+    }
+   }
+  },
+  "backends": {
+   "type": "object",
+   "properties": {
+    "home_assistant": {
+     "type": "object",
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "url": {
+       "type": "string",
+       "pattern": "^https?://"
+      },
+      "ca_file": {
+       "type": "string"
+      },
+      "insecure_tls": {
+       "type": "boolean"
+      },
+      "ping_interval_s": {
+       "type": "integer",
+       "minimum": 5,
+       "maximum": 300
+      }
+     }
+    },
+    "companion": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "host"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "host": {
+        "type": "string"
+       },
+       "port": {
+        "type": "integer",
+        "default": 8000
+       },
+       "satellite": {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean"
+         },
+         "port": {
+          "type": "integer",
+          "default": 16622
+         },
+         "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+         },
+         "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+         },
+         "bitmaps": {
+          "enum": [
+           "off",
+           "rgb",
+           "png"
+          ]
+         },
+         "bitmap_size": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+         }
+        }
+       }
+      }
+     }
+    },
+    "osc": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "host"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "host": {
+        "type": "string"
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "default": 7000
+       },
+       "enabled": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "obs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "host"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "host": {
+        "type": "string"
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "default": 4455
+       },
+       "enabled": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "http": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "base_url"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "base_url": {
+        "type": "string",
+        "pattern": "^https?://"
+       },
+       "headers": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       },
+       "ca_file": {
+        "type": "string"
+       },
+       "insecure_tls": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "mqtt": {
+     "type": "object",
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "port": {
+       "type": "integer"
+      },
+      "tls": {
+       "type": "boolean"
+      },
+      "client_id": {
+       "type": "string"
+      },
+      "base_topic": {
+       "type": "string"
+      },
+      "ca_file": {
+       "type": "string"
+      },
+      "insecure_tls": {
+       "type": "boolean"
+      }
+     }
+    },
+    "gateway": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "url"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "url": {
+        "type": "string",
+        "pattern": "^https?://"
+       },
+       "ca_file": {
+        "type": "string"
+       },
+       "insecure_tls": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  },
+  "active_profile": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+  },
+  "profiles": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 8,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "pages"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 24
+     },
+     "accent": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+     },
+     "pages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/page"
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "action": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "type": {
+     "enum": [
+      "ha",
+      "ha_script",
+      "ha_scene",
+      "companion",
+      "http",
+      "osc",
+      "mqtt",
+      "tcp",
+      "udp",
+      "obs",
+      "gateway",
+      "nav",
+      "local",
+      "sequence",
+      "delay"
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ha"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "service"
+      ],
+      "properties": {
+       "service": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"
+       },
+       "target": {
+        "type": "object"
+       },
+       "data": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ha_script"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "script"
+      ],
+      "properties": {
+       "script": {
+        "type": "string",
+        "pattern": "^script\\."
+       },
+       "variables": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ha_scene"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "scene"
+      ],
+      "properties": {
+       "scene": {
+        "type": "string",
+        "pattern": "^scene\\."
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "companion"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "connection",
+       "page",
+       "row",
+       "column"
+      ],
+      "properties": {
+       "page": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "row": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "column": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "mode": {
+        "enum": [
+         "press",
+         "press_release",
+         "latch"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "http"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "url"
+      ],
+      "properties": {
+       "method": {
+        "enum": [
+         "GET",
+         "POST",
+         "PUT",
+         "PATCH",
+         "DELETE",
+         "get",
+         "post",
+         "put",
+         "patch",
+         "delete"
+        ]
+       },
+       "target": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+       },
+       "headers": {
+        "type": "object"
+       },
+       "content_type": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "osc"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "target",
+       "address"
+      ],
+      "properties": {
+       "address": {
+        "type": "string",
+        "pattern": "^/"
+       },
+       "args": {
+        "type": "array",
+        "maxItems": 8
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "mqtt"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "topic"
+      ],
+      "properties": {
+       "topic": {
+        "type": "string",
+        "pattern": "^[^+#]+$"
+       },
+       "qos": {
+        "enum": [
+         0,
+         1
+        ]
+       },
+       "retain": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "enum": [
+         "tcp",
+         "udp"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "host",
+       "port"
+      ],
+      "properties": {
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+       },
+       "payload": {
+        "type": "string"
+       },
+       "encoding": {
+        "enum": [
+         "text",
+         "hex"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "obs"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "connection",
+       "request"
+      ],
+      "properties": {
+       "data": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "gateway"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "target",
+       "command"
+      ]
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "nav"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "to"
+      ],
+      "properties": {
+       "to": {
+        "type": "string",
+        "pattern": "^(next|prev|home|settings|favourite|back|page:.+|profile:.+)$"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "local"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "command"
+      ]
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "sequence"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "steps"
+      ],
+      "properties": {
+       "steps": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+         "$ref": "#/$defs/action"
+        }
+       },
+       "stop_on_error": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "delay"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "ms"
+      ],
+      "properties": {
+       "ms": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
+       }
+      }
+     }
+    }
+   ]
+  },
+  "widget": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+    },
+    "type": {
+     "enum": [
+      "button",
+      "toggle",
+      "momentary",
+      "status",
+      "sensor",
+      "text",
+      "gauge",
+      "progress",
+      "slider",
+      "graph",
+      "select",
+      "nav",
+      "clock",
+      "battery",
+      "stepper",
+      "chip",
+      "spacer"
+     ]
+    },
+    "x": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 5
+    },
+    "y": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 5
+    },
+    "w": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "h": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "label": {
+     "type": "string",
+     "maxLength": 48
+    },
+    "sublabel": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string",
+     "description": "built-in icon name or u:<uploaded icon>"
+    },
+    "color": {
+     "type": "string",
+     "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+    },
+    "entity": {
+     "type": "string",
+     "pattern": "^([a-z0-9_]+\\.[a-z0-9_]+|mqtt:[^+#]+|obs:.+|local:.+)$"
+    },
+    "attribute": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string",
+     "maxLength": 16
+    },
+    "decimals": {
+     "type": "integer",
+     "minimum": -1,
+     "maximum": 4
+    },
+    "min": {
+     "type": "number"
+    },
+    "max": {
+     "type": "number"
+    },
+    "step": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "value": {
+     "type": "string"
+    },
+    "thresholds": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "color"
+      ],
+      "properties": {
+       "max": {
+        "type": "number"
+       },
+       "color": {
+        "type": "string",
+        "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+       },
+       "label": {
+        "type": "string",
+        "maxLength": 24
+       }
+      }
+     }
+    },
+    "states": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "state": {
+        "type": "string"
+       },
+       "above": {
+        "type": "number"
+       },
+       "below": {
+        "type": "number"
+       },
+       "color": {
+        "type": "string",
+        "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+       },
+       "label": {
+        "type": "string"
+       },
+       "icon": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "visible_if": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+       "exists": {
+        "type": "string",
+        "pattern": "^([a-z0-9_]+\\.[a-z0-9_]+|mqtt:[^+#]+|obs:.+|local:.+)$"
+       },
+       "feature": {
+        "type": "object",
+        "required": [
+         "entity",
+         "bit"
+        ],
+        "properties": {
+         "entity": {
+          "type": "string",
+          "pattern": "^([a-z0-9_]+\\.[a-z0-9_]+|mqtt:[^+#]+|obs:.+|local:.+)$"
+         },
+         "bit": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       },
+       "attr_contains": {
+        "type": "object",
+        "required": [
+         "entity",
+         "attr"
+        ],
+        "properties": {
+         "entity": {
+          "type": "string",
+          "pattern": "^([a-z0-9_]+\\.[a-z0-9_]+|mqtt:[^+#]+|obs:.+|local:.+)$"
+         },
+         "attr": {
+          "type": "string"
+         },
+         "value": {
+          "type": "string"
+         }
+        }
+       },
+       "state_is": {
+        "type": "object",
+        "required": [
+         "entity",
+         "state"
+        ]
+       },
+       "state_not": {
+        "type": "object",
+        "required": [
+         "entity",
+         "state"
+        ]
+       }
+      }
+     }
+    },
+    "hide_when_unsupported": {
+     "type": "boolean",
+     "default": true
+    },
+    "show_label": {
+     "type": "boolean"
+    },
+    "action": {
+     "$ref": "#/$defs/action"
+    },
+    "long_action": {
+     "$ref": "#/$defs/action"
+    },
+    "release_action": {
+     "$ref": "#/$defs/action"
+    },
+    "guard": {
+     "enum": [
+      "none",
+      "confirm",
+      "hold"
+     ]
+    },
+    "confirm_text": {
+     "type": "string",
+     "maxLength": 96
+    },
+    "stale_after_s": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "confirm_timeout_ms": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 600000
+    },
+    "expect_state_change": {
+     "type": "boolean"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+    },
+    "segments": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "options": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "value": {
+          "type": "string"
+         },
+         "icon": {
+          "type": "string"
+         },
+         "action": {
+          "$ref": "#/$defs/action"
+         }
+        }
+       }
+      ]
+     }
+    },
+    "period": {
+     "enum": [
+      "1h",
+      "24h"
+     ]
+    }
+   }
+  },
+  "page": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 48
+    },
+    "icon": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "grid",
+      "settings",
+      "satellite"
+     ]
+    },
+    "layout": {
+     "enum": [
+      "1x1",
+      "2x2",
+      "3x2",
+      "2x3",
+      "4+1",
+      "sensor",
+      "mixed",
+      "sliders",
+      "4x3",
+      "3x3",
+      "4x2",
+      "2x1"
+     ]
+    },
+    "columns": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "rows": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "hidden": {
+     "type": "boolean"
+    },
+    "connection": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+    },
+    "widgets": {
+     "type": "array",
+     "maxItems": 24,
+     "items": {
+      "$ref": "#/$defs/widget"
+     }
+    }
+   }
+  }
+ }
+}

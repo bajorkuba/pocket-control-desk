@@ -254,9 +254,11 @@ function paintButton(ctx, w, r, wc, l, ds, rule) {
     const cy = r.y + r.h / 2;
     if (icon) drawIcon(ctx, icon, r.x + 12 + isz / 2, cy, isz, iconCol, l.bg);
     const tx = icon ? r.x + 12 + isz + 10 : r.x + 12;
-    const tw = r.x + r.w - 30 - tx;
+    const corner = ["toggle", "nav", "select", "chip"].includes(w.type) || w.guard === "hold" || (wc.feedback && wc.feedback !== "idle");
+    const tw = r.x + r.w - (corner ? 30 : 12) - tx;
     const f = r.h >= 56 && r.w >= 200 && textWidth(ctx, label, "L") <= tw ? "L" : "M";
-    if (!sub) textFit(ctx, label, tx, cy, tw, f, l.fg, "ML");
+    if (!sub && textWidth(ctx, label, f) > tw && r.h >= 2 * FONT_H.M + 8) wrap(ctx, label, { x: tx, y: r.y + 4, w: tw, h: r.h - 8 }, "M", l.fg, 2, 0, 1);
+    else if (!sub) textFit(ctx, label, tx, cy, tw, f, l.fg, "ML");
     else {
       textFit(ctx, label, tx, cy - 2, tw, f, l.fg, "BL");
       textFit(ctx, sub, tx, cy + 3, tw, "S", wc.feedback === "failed" ? P.error : l.dim, "TL");
@@ -311,24 +313,31 @@ function paintSensor(ctx, w, r, wc, l, ds, rule) {
   textFit(ctx, labelOf(w, wc, rule), r.x + 10, r.y + 8, r.w - 18, sc >= 2 ? "M" : "S", P.dim, "TL");
   let val = ds.waiting ? "\u2026" : R.widgetValueText(w, st);
   if (rule?.text) val = rule.text;
-  const uw = /\d/.test(val) && unit ? textWidth(ctx, unit, "S") + 3 : 0;
+  const numeric = /\d/.test(val);
   let vf = sc === 3 && /^[0-9.,:\-+% ]+$/.test(val) ? "XXL" : "XL";
   const maxW = r.w - 18;
+  const uwInline = numeric && unit ? textWidth(ctx, unit, "S") + 3 : 0;
+  const unitInline = uwInline && textWidth(ctx, val, vf) + uwInline <= maxW;
+  const uw = unitInline ? uwInline : 0;
   if (textWidth(ctx, val, vf) + uw > maxW) vf = "L";
   if (textWidth(ctx, val, vf) + uw > maxW) vf = "M";
   const cy = r.y + r.h / 2 + (sc === 1 ? 3 : 2);
   const vw = textFit(ctx, val, r.x + 10, cy, maxW - uw, vf, degraded ? P.dim : P.text, "ML") || 0;
-  if (uw) text(ctx, unit, r.x + 10 + vw + 3, cy + FONT_H[vf] / 2 - 3, "S", P.faint, "BL");
+  if (unitInline) text(ctx, unit, r.x + 10 + vw + 3, cy + FONT_H[vf] / 2 - 3, "S", P.faint, "BL");
+  const cornerUnitW = 0;
+  const lblF = sc >= 2 ? "M" : "S";
+  if (numeric && unit && !unitInline && textWidth(ctx, labelOf(w, wc, rule), lblF) + textWidth(ctx, unit, "XS") + 6 <= r.w - 18)
+    text(ctx, unit, r.x + r.w - 8, r.y + 10, "XS", P.faint, "TR");
   let tag = null, tc = P.faint;
   if (ds.waiting) tag = "waiting";
   else if (ds.offline) (tag = "offline"), (tc = P.warn);
   else if (ds.unavailable) (tag = "unavailable"), (tc = P.warn);
   else if (ds.stale) (tag = "stale"), (tc = P.warn);
-  if (tag) text(ctx, tag, r.x + 10, r.y + r.h - 6, "XS", tc, "BL");
+  if (tag) textFit(ctx, tag, r.x + 10, r.y + r.h - 6, r.w - 18 - cornerUnitW, "XS", tc, "BL");
   else if (th?.label) {
     disc(ctx, r.x + 13, r.y + r.h - 11, 3, q);
-    textFit(ctx, th.label, r.x + 20, r.y + r.h - 6, r.w - 28, "XS", q, "BL");
-  } else if (w.sublabel) textFit(ctx, R.expandTemplate(w.sublabel, w, st), r.x + 10, r.y + r.h - 6, r.w - 18, "XS", P.dim, "BL");
+    textFit(ctx, th.label, r.x + 20, r.y + r.h - 6, r.w - 28 - cornerUnitW, "XS", q, "BL");
+  } else if (w.sublabel) textFit(ctx, R.expandTemplate(w.sublabel, w, st), r.x + 10, r.y + r.h - 6, r.w - 18 - cornerUnitW, "XS", P.dim, "BL");
 }
 
 function paintTextStatus(ctx, w, r, wc, l, ds, rule) {
@@ -371,10 +380,14 @@ function paintGauge(ctx, w, r, wc, l, ds, rule) {
   const cx = r.x + r.w / 2, cy = r.y + 10 + rad;
   arc(ctx, cx, cy, rad, 150, 390, tw, P.outline);
   if (v !== null && frac > 0.005) arc(ctx, cx, cy, rad, 150, 150 + 240 * frac, tw, vc);
-  const f = rad > 34 ? "XL" : rad > 22 ? "L" : "M";
-  text(ctx, ds.waiting ? "…" : v !== null ? R.formatNumber(v, w.decimals ?? -1) : R.DASH, cx, cy, f, ds.offline ? P.dim : P.text, "MC");
+  let f = rad > 34 ? "XL" : rad > 22 ? "L" : "M";
   const unit = R.widgetUnit(w, st);
-  if (unit) text(ctx, unit, cx, cy + FONT_H[f] / 2 + 1, "XS", P.dim, "TC");
+  const compact = rad <= 27; // small tiles: unit inline, no second line
+  let val = ds.waiting ? "…" : v !== null ? R.formatNumber(v, w.decimals ?? -1) : R.DASH;
+  if (compact && v !== null && unit.length <= 2) val += unit;
+  if (textWidth(ctx, val, f) > rad * 1.7) f = "M";
+  text(ctx, val, cx, cy, f, ds.offline ? P.dim : P.text, "MC");
+  if (!compact && unit) text(ctx, unit, cx, cy + FONT_H[f] / 2 + 1, "XS", P.dim, "TC");
   textFit(ctx, ds.offline ? "offline" : labelOf(w, wc, rule), cx, r.y + r.h - 6, r.w - 12, "S", ds.offline ? P.warn : P.dim, "BC");
 }
 

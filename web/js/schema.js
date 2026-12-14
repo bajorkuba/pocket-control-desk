@@ -228,7 +228,8 @@ export const BUILTIN_SETTINGS = {
     { id: "battery", type: "battery", x: 3, y: 1, label: "Battery", entity: "local:battery" },
     { id: "lock", type: "button", x: 0, y: 2, label: "Lock", icon: "lock", action: { type: "local", command: "lock" } },
     { id: "setup", type: "button", x: 1, y: 2, label: "Wi-Fi setup", icon: "wifi", guard: "hold", action: { type: "local", command: "start_setup_ap" } },
-    { id: "system", type: "text", x: 2, y: 2, label: "System", icon: "info", entity: "local:system", sublabel: "{attr:backends}" },
+    { id: "system", type: "text", x: 2, y: 2, label: "System", icon: "info", entity: "local:system", sublabel: "{attr:backends}",
+      long_action: { type: "local", command: "web_unlock" } },
     { id: "reboot", type: "button", x: 3, y: 2, label: "Reboot", icon: "refresh", guard: "hold", action: { type: "local", command: "reboot" } },
   ],
 };

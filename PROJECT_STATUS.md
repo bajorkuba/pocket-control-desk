@@ -1,0 +1,97 @@
+# PROJECT_STATUS — Pocket Control Deck
+
+_Last updated: 2026-12-14 · firmware 0.1.0 · config schema 1_
+
+## Summary
+
+All six phases are implemented to "compiles + host-tested" level. **No hardware testing has been done**:
+the code has never run on a Core2. Everything below marked ✅ is compile-tested and, where possible,
+covered by host tests; hardware validation is the next step (docs/TESTING.md checklist).
+
+| Phase | Scope | State |
+|---|---|---|
+| 0 | Docs verification, toolchain, skeleton, partitions | ✅ done |
+| 1 | HAL, display/touch, fonts, icons, painter, UI manager, navigation, power, demo | ✅ compiled + host-tested logic · ⏳ hardware |
+| 2 | Home Assistant WS/REST, resync, history, entity discovery, AQ/Roborock/Lights/Mixed pages | ✅ compiled + protocol tests · ⏳ real HA |
+| 3 | Companion HTTP, HTTP, OSC, MQTT, TCP/UDP, OBS, sequences, event profile | ✅ compiled + codec tests · ⏳ real systems |
+| 4 | Web configurator: page builder, entity browser, icons, settings, backup, OTA, logs | ✅ runs in Chromium (simulator mode), 15 web tests · ⏳ against a real deck API |
+| 5 | Companion Satellite, OTA + rollback, browser simulator, operator gateway | ✅ compiled / gateway 9 tests · ⏳ Satellite against real Companion |
+| 6 | Tests, documentation, security review, recovery | ✅ docs complete · ⏳ power measurements, soak test |
+
+## Verification of external APIs (done from primary sources)
+The documentation websites were not reachable from the build environment, so their **source repositories**
+were read instead:
+* Companion HTTP remote control: `bitfocus/companion@stable-5.1` `docs/user-guide/5_remote-control/http-remote-control.md`.
+* Companion Satellite API 1.x: `companion/lib/Service/Satellite/SatelliteApi.ts`, `SatelliteTcp.ts` (5 s idle
+  timeout), `Surface/IP/Satellite.ts`, `satellite-protocol/` codec + **conformance corpus** (in tests).
+* Home Assistant: `home-assistant/developers.home-assistant` `docs/api/websocket.md`, `docs/api/rest.md`
+  (`subscribe_entities` is not documented ⇒ not used; `subscribe_trigger` is).
+* Roborock: `home-assistant/home-assistant.io` `source/_integrations/roborock.markdown` (`vacuum.clean_area`,
+  `roborock.get_maps`, `app_segment_clean`).
+* obs-websocket 5: `obsproject/obs-websocket` `docs/generated/protocol.md`.
+* Core2 v1.3 hardware: M5Unified 0.3.1 / M5GFX 0.3.1 sources (ILI9342C/E, AXP192/AXP2101 detection, button
+  zones). `docs.m5stack.com` itself could not be fetched — re-check pin details against it.
+
+## Architecture (short)
+Portable core `lib/pcd_core` (config, layout, gestures, state store, action queue/tracker, rules, codecs,
+power, navigator, demo) + ESP32 firmware `src/` (HAL over M5Unified; M5GFX canvas renderer with dirty
+rectangles; UI task on core 1; `pcd_net`, `pcd_actions`, `pcd_fetch`, `pcd_web` tasks on core 0) + vanilla
+JS configurator/simulator in `web/` sharing the schema and mirroring the renderer. Details:
+docs/ARCHITECTURE.md.
+
+## Important decisions
+* pioarduino 55.03.313 (Arduino-ESP32 3.3.13) with every package pinned to GitHub; libraries pinned to git tags.
+* Built-in `WebServer` instead of ESPAsyncWebServer (registry-only dependency would break pinning).
+* M5GFX renderer instead of LVGL (memory determinism, exact browser mirror).
+* Inter font rendered to VLW (firmware) and WOFF2 (web) from the same source.
+* Ack ≠ confirmation, TTL on every action, no retries, no replay, flush on disconnect/config change.
+* Credentials only in NVS; setup-AP clients count as physical access (lost-password recovery).
+* Lift-to-wake via IMU polling in screen-off standby (not deep-sleep wake) until the BMI270 interrupt routing
+  is verified on hardware.
+* Software OTA rollback (crash-loop detection) instead of relying on bootloader rollback support.
+
+## Dependency versions
+pioarduino platform 55.03.313 · Arduino-ESP32 3.3.13 · ESP-IDF 5.5 · toolchain xtensa-esp-elf 14.4.0 ·
+M5Unified 0.3.1 · M5GFX 0.3.1 · ArduinoJson 7.4.3 · arduinoWebSockets 2.7.2 · PubSubClient 2.8 ·
+Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3.9.
+
+## Build & test results (this checkpoint)
+* `pio run -e core2`: **SUCCESS**, flash 2.46 MB / 4 MB slot (58.6 %), static RAM 66 KB; no compiler warnings in project code.
+* `pio run -e core2 -t buildfs`: **SUCCESS** (LittleFS image 7.9 MB).
+* Native tests: **60 cases, 480+ checks, 0 failures** (ASan + UBSan); CMake/ctest path passes.
+* Web tests: **15/15 pass** (node --test). Chromium smoke test: no console errors, 14 pages rendered.
+* Gateway tests: **9/9 pass**.
+* JSON Schema validates all example configs.
+
+## Key files
+`platformio.ini`, `partitions/pcd_16MB.csv`, `lib/pcd_core/src/pcd/*`, `src/app/App.cpp`, `src/ui/{Gfx,Painter,Ui}.cpp`,
+`src/integrations/*.cpp`, `src/net/*.cpp`, `src/web/WebUi.cpp`, `src/ota/Ota.cpp`, `src/storage/*.cpp`,
+`web/js/*.js`, `examples/configs/*.json`, `assets/icons/icons.json`, `tools/{build_web,gen_fonts,serve_simulator}.py`,
+`tools/gateway/*`, `test/native/*`, `test/web/*`, `schema/pcd-config.schema.json`, `docs/*.md`.
+
+## Known issues / limitations
+1. Not run on hardware: orientation, touch accuracy, haptic strength, IMU threshold (0.35 g), LiPo curve,
+   SD-card sharing with the display bus, current consumption — all unverified.
+2. Companion Satellite uses the legacy key grid (`KEYS_TOTAL`/`KEYS_PER_ROW`), not `LAYOUT_MANIFEST`; PNG/RGB
+   bitmap rendering untested against Companion.
+3. HA initial sync issues one REST request per tracked entity (fine for dozens, slow for hundreds).
+4. Web server handles one request at a time; entity discovery on very large HA installs takes seconds.
+5. Only the first enabled OBS connection is used; `obs:*` entities are global.
+6. MQTT publishes are QoS 0 ("sent" only).
+7. HTTPS backends need an uploaded CA certificate; the configurator itself is HTTP with digest auth.
+8. No flash/NVS encryption by default (documented); physical access exposes stored credentials.
+9. The simulator's text metrics are close to but not identical with the device (layout geometry is identical and tested).
+10. `vacuum.clean_area` requires a recent Home Assistant; older versions should use the script or
+    segment methods (documented).
+
+## Remaining tasks
+* Hardware bring-up and tuning (TESTING.md checklist, power table in HARDWARE.md).
+* Real-system tests: HA, Roborock, Companion HTTP + Satellite, OBS, Resolume/TouchDesigner, MQTT broker.
+* 24 h soak test; heap figures.
+* Choose a licence; add CI.
+
+## Exact next implementation step
+Flash `pio run -e core2 -t upload` onto a Core2 v1.3, open the serial monitor, and walk through
+docs/TESTING.md "Hardware bring-up checklist" items 1–5 (display, touch, buttons, haptics, power).
+Fix any orientation/touch-mapping issue in `src/hal/Hal.cpp` first, then record measured currents in
+docs/HARDWARE.md and update this file.

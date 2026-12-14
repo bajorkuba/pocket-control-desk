@@ -200,9 +200,13 @@ void paintButton(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
     int cy = r.y + r.h / 2;
     if (!icon.empty()) g.icon(icon, ix, cy, isz, iconCol, l.bg);
     int tx = icon.empty() ? r.x + 12 : r.x + 12 + isz + 10;
-    int tw = r.right() - 30 - tx;
+    const bool corner = w.type == WidgetType::Toggle || w.type == WidgetType::Nav || w.type == WidgetType::Select ||
+                        w.type == WidgetType::Chip || w.guard == Guard::Hold || c.fb != Feedback::Idle;
+    int tw = r.right() - (corner ? 30 : 12) - tx;
     Font f = r.h >= 56 && r.w >= 200 && g.textWidth(label, Font::L) <= tw ? Font::L : Font::M;
-    if (sub.empty()) {
+    if (sub.empty() && g.textWidth(label, f) > tw && r.h >= 2 * g.fontHeight(Font::M) + 8) {
+      g.wrap(label, Rect(tx, r.y + 4, tw, r.h - 8), Font::M, l.fg, 2, 0, 1);  // two lines before truncating
+    } else if (sub.empty()) {
       g.textFit(label, tx, cy, tw, f, l.fg, align::kML);
     } else {
       g.textFit(label, tx, cy - 2, tw, f, l.fg, align::kBL);
@@ -273,19 +277,27 @@ void paintSensor(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
   std::string val = ds.waiting ? "\xE2\x80\xA6" : (c.hasState ? widgetValueText(w, c.st) : "\xE2\x80\x94");
   if (rule && !rule->text.empty()) val = rule->text;
   bool numeric = hasNumber(val);
-  // The unit sits right after the value (smaller, dimmed) so the label keeps the full width.
-  int uw = numeric && !unit.empty() ? g.textWidth(unit, Font::S) + 3 : 0;
   Font vf = sc == layout::SizeClass::Large ? Font::XXL : Font::XL;
   if (vf == Font::XXL) {
     for (char ch : val)
       if (!(std::isdigit((unsigned char)ch) || std::strchr(".,:-+% ", ch))) vf = Font::XL;
   }
   int maxW = r.w - 18;
+  // The unit sits right after the value when that fits at full size; otherwise it
+  // moves to the bottom-right corner so the value stays large and readable.
+  int uwInline = numeric && !unit.empty() ? g.textWidth(unit, Font::S) + 3 : 0;
+  bool unitInline = uwInline && g.textWidth(val, vf) + uwInline <= maxW;
+  int uw = unitInline ? uwInline : 0;
   if (g.textWidth(val, vf) + uw > maxW) vf = Font::L;
   if (g.textWidth(val, vf) + uw > maxW) vf = Font::M;
   int cy = r.y + r.h / 2 + (sc == layout::SizeClass::Small ? 3 : 2);
   int vw = g.textFit(val, r.x + 10, cy, maxW - uw, vf, degraded ? kTextDim : kText, align::kML);
-  if (uw) g.text(unit, r.x + 10 + vw + 3, cy + g.fontHeight(vf) / 2 - 3, Font::S, kTextFaint, align::kBL);
+  if (unitInline) g.text(unit, r.x + 10 + vw + 3, cy + g.fontHeight(vf) / 2 - 3, Font::S, kTextFaint, align::kBL);
+  // Otherwise top-right next to the label if both fit; small tiles may omit it.
+  const int cornerUnitW = 0;
+  if (numeric && !unit.empty() && !unitInline &&
+      g.textWidth(label, lblF) + g.textWidth(unit, Font::XS) + 6 <= r.w - 18)
+    g.text(unit, r.right() - 8, r.y + 10, Font::XS, kTextFaint, align::kTR);
 
   const char* tag = nullptr;
   Rgb tagCol = kTextFaint;
@@ -294,12 +306,13 @@ void paintSensor(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
   else if (ds.unavailable) tag = "unavailable", tagCol = kWarn;
   else if (ds.stale) tag = "stale", tagCol = kWarn;
   if (tag) {
-    g.text(tag, r.x + 10, r.bottom() - 6, Font::XS, tagCol, align::kBL);
+    g.textFit(tag, r.x + 10, r.bottom() - 6, r.w - 18 - cornerUnitW, Font::XS, tagCol, align::kBL);
   } else if (th && !th->label.empty()) {
     g.disc(r.x + 13, r.bottom() - 11, 3, qcol);
-    g.textFit(th->label, r.x + 20, r.bottom() - 6, r.w - 28, Font::XS, qcol, align::kBL);
+    g.textFit(th->label, r.x + 20, r.bottom() - 6, r.w - 28 - cornerUnitW, Font::XS, qcol, align::kBL);
   } else if (!w.sublabel.empty()) {
-    g.textFit(expandTemplate(w.sublabel, w, &c.st), r.x + 10, r.bottom() - 6, r.w - 18, Font::XS, kTextDim, align::kBL);
+    g.textFit(expandTemplate(w.sublabel, w, &c.st), r.x + 10, r.bottom() - 6, r.w - 18 - cornerUnitW, Font::XS, kTextDim,
+              align::kBL);
   }
   (void)l;
 }
@@ -362,6 +375,7 @@ void paintGauge(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds, 
   Font f = rad > 34 ? Font::XL : (rad > 22 ? Font::L : Font::M);
   bool compact = rad <= 27;  // small tiles: unit inline, no second line
   if (compact && has && unit.size() <= 2) val += unit;
+  if (g.textWidth(val, f) > rad * 1.7f) f = Font::M;
   g.text(val, (int)cx, (int)cy, f, ds.offline ? kTextDim : kText, align::kMC);
   if (!compact && !unit.empty()) g.text(unit, (int)cx, (int)(cy + g.fontHeight(f) / 2 + 1), Font::XS, kTextDim, align::kTC);
   std::string label = labelOf(c, rule);

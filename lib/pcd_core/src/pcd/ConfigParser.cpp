@@ -1131,6 +1131,9 @@ const Page& builtinSettingsPage() {
   page.widgets.push_back(ap);
   Widget sys = mk("system", WidgetType::Text, 2, 2, 1, "System", "info", "local:system", "");
   sys.sublabel = "{attr:backends}";
+  // Long press: unlock the web configurator for 10 min (web.access = on_demand).
+  sys.longAction = R"({"type":"local","command":"web_unlock"})";
+  sys.longActionType = ActionType::Local;
   page.widgets.push_back(sys);
   Widget reboot = mk("reboot", WidgetType::Button, 3, 2, 1, "Reboot", "refresh", "", R"({"type":"local","command":"reboot"})");
   reboot.guard = Guard::Hold;

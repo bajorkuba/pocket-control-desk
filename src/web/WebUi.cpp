@@ -45,11 +45,13 @@ bool WebUi::fromSetupNetwork() {
 bool WebUi::guard(bool mutating) {
   std::string pw;
   bool hasPw = app_->secrets().get("admin_password", pw);
-  if (!hasPw) {
-    if (!fromSetupNetwork()) {
-      sendError(403, "No admin password set. Connect to the device's setup access point (Settings > Wi-Fi setup).");
-      return false;
-    }
+  if (fromSetupNetwork()) {
+    // Clients of the setup AP already proved physical access: its random WPA2
+    // password is only ever shown on the deck's own screen. This is also the
+    // recovery path for a lost admin password.
+  } else if (!hasPw) {
+    sendError(403, "No admin password set. Connect to the device's setup access point (Settings > Wi-Fi setup).");
+    return false;
   } else {
     if (!server_.authenticate("admin", pw.c_str())) {
       server_.requestAuthentication(DIGEST_AUTH, kRealm, "authentication required");
@@ -57,7 +59,7 @@ bool WebUi::guard(bool mutating) {
     }
   }
   if (!app_->webAllowed()) {
-    sendError(423, "Web configuration is locked. Unlock it on the device (Settings).");
+    sendError(423, "Web configuration is locked. Long-press the System tile on the device's Settings page to unlock it for 10 minutes.");
     return false;
   }
   if (mutating && server_.header("X-PCD-CSRF") != "1") {

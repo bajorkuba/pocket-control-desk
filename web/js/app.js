@@ -81,7 +81,7 @@ async function boot() {
 function fatal(e) {
   clear($("#app")).append(h("div", { class: "card pad" }, h("h2", {}, "Cannot reach the device API"), h("p", {}, e.message),
     e.status === 403 ? h("p", {}, "Set an admin password via the device's setup access point first (Settings › Wi-Fi setup).") : null,
-    e.status === 423 ? h("p", {}, "The web configurator is locked. Unlock it on the device: Settings page, then the web unlock command.") : null));
+    e.status === 423 ? h("p", {}, "The web configurator is locked. Unlock it on the device: long-press the System tile on the Settings page.") : null));
 }
 
 function startPolling() {
