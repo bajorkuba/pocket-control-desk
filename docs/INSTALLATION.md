@@ -47,7 +47,15 @@ pio device monitor -e core2                # serial log at 115200 baud (Ctrl+C t
   the firmware falls back to its embedded copy — but useful when iterating on the web UI without
   reflashing. **Warning:** `uploadfs` replaces the whole filesystem including `/config` and uploaded icons;
   back up first (configurator → Backup).
-* Single-file image for web flashers/esptool: `.pio/build/core2/firmware.factory.bin` at offset `0x0`.
+* Single-file image for web flashers/esptool: `.pio/build/core2/firmware.factory.bin` at offset `0x0`
+  (release downloads: `firmware-<version>-factory.bin`).
+
+> **Warning: the factory image erases the deck's saved settings.** It covers flash from `0x0` to the end of
+> the app, including the settings area (NVS, `0x9000`–`0xDFFF`), which it overwrites with blank bytes. Saved
+> Wi-Fi networks, the admin password and all tokens/credentials are lost, and the deck starts the setup access
+> point again. The configuration and icons on LittleFS are not touched. Use the factory image for a first
+> install or recovery only. To update a deck that is already set up, use `pio run -e core2 -t upload` (writes
+> each part at its own address and keeps the settings) or the configurator's firmware upload (section 6).
 
 ## 4. First start and Wi-Fi setup
 
