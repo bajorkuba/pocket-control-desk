@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "meta": { "name": "Event show deck", "description": "Single EVENT profile: Companion cues, Resolume OSC and an operator gateway. No Home Assistant." },
+  "device": { "name": "Show Deck FOH", "hostname": "showdeck-foh", "timezone": "UTC0" },
+  "power": { "mode": "event", "event": { "dim_after_s": 300, "off_after_s": 0, "wifi_power_save": false } },
+  "feedback": { "haptics": true, "sound": false },
+  "navigation": { "swipe": false, "nav_lockout_ms": 400, "press_delay_ms": 90 },
+  "web": { "access": "on_demand" },
+  "demo": { "enabled": false },
+  "backends": {
+    "home_assistant": { "enabled": false },
+    "companion": [ { "id": "foh", "host": "10.0.10.5", "port": 8000,
+      "satellite": { "enabled": true, "port": 16622, "columns": 4, "rows": 2, "bitmaps": "png", "bitmap_size": 72 } } ],
+    "osc": [ { "id": "resolume", "host": "10.0.10.20", "port": 7000 } ],
+    "gateway": [ { "id": "ops", "url": "https://10.0.10.2:8443", "ca_file": "/certs/gateway.pem" } ]
+  },
+  "active_profile": "show",
+  "profiles": [
+    {
+      "id": "show", "name": "SHOW", "accent": "#FF7A1A",
+      "pages": [
+        { "id": "cues", "title": "Cues", "icon": "play_circle", "layout": "4+1",
+          "widgets": [
+            { "id": "intro", "type": "button", "x": 0, "y": 0, "label": "INTRO", "icon": "play_circle", "color": "#3D8BFF",
+              "action": { "type": "companion", "connection": "foh", "page": 1, "row": 0, "column": 0 } },
+            { "id": "loop", "type": "button", "x": 1, "y": 0, "label": "LOOP", "icon": "refresh", "color": "#00B8D9",
+              "action": { "type": "companion", "connection": "foh", "page": 1, "row": 0, "column": 1 } },
+            { "id": "activation", "type": "button", "x": 0, "y": 1, "label": "START ACTIVATION", "icon": "sparkle", "color": "#2ECC71",
+              "action": { "type": "sequence", "steps": [
+                { "type": "companion", "connection": "foh", "page": 1, "row": 0, "column": 2 },
+                { "type": "delay", "ms": 250 },
+                { "type": "osc", "target": "resolume", "address": "/composition/columns/2/connect", "args": [1] } ] } },
+            { "id": "winner", "type": "button", "x": 1, "y": 1, "label": "WINNER", "icon": "trophy", "color": "#FFC940",
+              "action": { "type": "companion", "connection": "foh", "page": 1, "row": 0, "column": 3 } },
+            { "id": "blackout", "type": "button", "x": 0, "y": 2, "w": 2, "label": "BLACKOUT", "icon": "block", "color": "#FF4D4F",
+              "guard": "hold", "confirm_text": "Hold to black out all outputs",
+              "action": { "type": "gateway", "target": "ops", "command": "blackout" } }
+          ] },
+        { "id": "surface", "title": "Companion", "icon": "grid", "kind": "satellite", "connection": "foh" },
+        { "id": "settings", "title": "Settings", "icon": "gear", "kind": "settings" }
+      ]
+    }
+  ]
+}

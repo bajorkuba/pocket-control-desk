@@ -203,7 +203,7 @@ float Ui::valueFromTouch(const Widget& w, const Rect& r, int x, int y) const {
     Rect track(r.x, r.y + 30, r.w, r.h - 58);
     f = (float)(track.bottom() - y) / (track.h ? track.h : 1);
   } else {
-    int th = r.h >= 80 ? 26 : 18;
+    int th = r.w < 150 ? (r.h >= 80 ? 22 : 16) : (r.h >= 80 ? 26 : 18);
     Rect track(r.x + 10, r.y, r.w - 20, r.h);
     f = (float)(x - track.x - th / 2) / (track.w - th > 0 ? track.w - th : 1);
   }

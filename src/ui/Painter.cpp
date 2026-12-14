@@ -20,6 +20,12 @@ struct Look {
   bool active = false;
 };
 
+bool hasNumber(const std::string& v) {
+  for (char ch : v)
+    if (std::isdigit((unsigned char)ch)) return true;
+  return false;
+}
+
 bool isButtonLike(WidgetType t) {
   return t == WidgetType::Button || t == WidgetType::Toggle || t == WidgetType::Momentary || t == WidgetType::Nav ||
          t == WidgetType::Chip || t == WidgetType::Select;
@@ -187,13 +193,15 @@ void paintButton(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
   const bool horizontal = r.w >= r.h * 2 && r.h < 90;
   const int isz = layout::iconSize(r);
   Font lf = labelFont(r);
+  // Stateless coloured buttons (event cues) show their colour on the icon.
+  const Rgb iconCol = (!l.active && w.entity.empty() && w.hasColor && c.vis != Visibility::Disabled) ? w.color : l.fg;
   if (horizontal) {
     int ix = r.x + 12 + isz / 2;
     int cy = r.y + r.h / 2;
-    if (!icon.empty()) g.icon(icon, ix, cy, isz, l.fg, l.bg);
+    if (!icon.empty()) g.icon(icon, ix, cy, isz, iconCol, l.bg);
     int tx = icon.empty() ? r.x + 12 : r.x + 12 + isz + 10;
     int tw = r.right() - 30 - tx;
-    Font f = r.h >= 56 && r.w >= 200 ? Font::L : Font::M;
+    Font f = r.h >= 56 && r.w >= 200 && g.textWidth(label, Font::L) <= tw ? Font::L : Font::M;
     if (sub.empty()) {
       g.textFit(label, tx, cy, tw, f, l.fg, align::kML);
     } else {
@@ -202,11 +210,11 @@ void paintButton(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
     }
   } else if (layout::sizeClass(r) == layout::SizeClass::Large) {
     int cy = r.y + r.h / 2 - 14;
-    if (!icon.empty()) g.icon(icon, r.x + r.w / 2, cy, 56, l.fg, l.bg);
+    if (!icon.empty()) g.icon(icon, r.x + r.w / 2, cy, 56, iconCol, l.bg);
     g.textFit(label, r.x + r.w / 2, cy + 40, r.w - 24, Font::L, l.fg, align::kTC);
     if (!sub.empty()) g.textFit(sub, r.x + r.w / 2, cy + 66, r.w - 24, Font::M, l.dim, align::kTC);
   } else {
-    if (!icon.empty()) g.icon(icon, r.x + 9 + isz / 2, r.y + 9 + isz / 2, isz, l.fg, l.bg);
+    if (!icon.empty()) g.icon(icon, r.x + 9 + isz / 2, r.y + 9 + isz / 2, isz, iconCol, l.bg);
     Rect text(r.x + 9, r.y + 9 + isz + 2, r.w - 16, r.h - isz - 15);
     int subH = sub.empty() ? 0 : g.fontHeight(Font::XS) + 1;
     Rect lblRect(text.x, text.y, text.w, text.h - subH);
@@ -260,24 +268,24 @@ void paintSensor(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
   std::string unit = c.hasState ? widgetUnit(w, c.st) : w.unit;
   layout::SizeClass sc = layout::sizeClass(r);
   Font lblF = sc >= layout::SizeClass::Medium ? Font::M : Font::S;
-  int top = r.y + 8;
-  int uw = unit.empty() ? 0 : g.textWidth(unit, Font::XS) + 6;
-  g.textFit(label, r.x + 10, top, r.w - 18 - uw, lblF, kTextDim, align::kTL);
-  if (!unit.empty()) g.text(unit, r.right() - 8, top + 2, Font::XS, kTextFaint, align::kTR);
+  g.textFit(label, r.x + 10, r.y + 8, r.w - 18, lblF, kTextDim, align::kTL);
 
   std::string val = ds.waiting ? "\xE2\x80\xA6" : (c.hasState ? widgetValueText(w, c.st) : "\xE2\x80\x94");
   if (rule && !rule->text.empty()) val = rule->text;
+  bool numeric = hasNumber(val);
+  // The unit sits right after the value (smaller, dimmed) so the label keeps the full width.
+  int uw = numeric && !unit.empty() ? g.textWidth(unit, Font::S) + 3 : 0;
   Font vf = sc == layout::SizeClass::Large ? Font::XXL : Font::XL;
   if (vf == Font::XXL) {
-    // XXL only contains digits and a few symbols.
     for (char ch : val)
       if (!(std::isdigit((unsigned char)ch) || std::strchr(".,:-+% ", ch))) vf = Font::XL;
   }
   int maxW = r.w - 18;
-  if (g.textWidth(val, vf) > maxW) vf = Font::L;
-  if (g.textWidth(val, vf) > maxW) vf = Font::M;
+  if (g.textWidth(val, vf) + uw > maxW) vf = Font::L;
+  if (g.textWidth(val, vf) + uw > maxW) vf = Font::M;
   int cy = r.y + r.h / 2 + (sc == layout::SizeClass::Small ? 3 : 2);
-  g.textFit(val, r.x + 10, cy, maxW, vf, degraded ? kTextDim : kText, align::kML);
+  int vw = g.textFit(val, r.x + 10, cy, maxW - uw, vf, degraded ? kTextDim : kText, align::kML);
+  if (uw) g.text(unit, r.x + 10 + vw + 3, cy + g.fontHeight(vf) / 2 - 3, Font::S, kTextFaint, align::kBL);
 
   const char* tag = nullptr;
   Rgb tagCol = kTextFaint;
@@ -352,8 +360,10 @@ void paintGauge(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds, 
   std::string val = ds.waiting ? "\xE2\x80\xA6" : (has ? formatNumber(v, w.decimals) : "\xE2\x80\x94");
   std::string unit = c.hasState ? widgetUnit(w, c.st) : w.unit;
   Font f = rad > 34 ? Font::XL : (rad > 22 ? Font::L : Font::M);
+  bool compact = rad <= 27;  // small tiles: unit inline, no second line
+  if (compact && has && unit.size() <= 2) val += unit;
   g.text(val, (int)cx, (int)cy, f, ds.offline ? kTextDim : kText, align::kMC);
-  if (!unit.empty()) g.text(unit, (int)cx, (int)(cy + g.fontHeight(f) / 2 + 1), Font::XS, kTextDim, align::kTC);
+  if (!compact && !unit.empty()) g.text(unit, (int)cx, (int)(cy + g.fontHeight(f) / 2 + 1), Font::XS, kTextDim, align::kTC);
   std::string label = labelOf(c, rule);
   g.textFit(ds.offline ? "offline" : label, r.x + r.w / 2, r.bottom() - 6, r.w - 12, Font::S,
             ds.offline ? kWarn : kTextDim, align::kBC);
@@ -417,6 +427,16 @@ void paintSlider(Gfx& g, const WidgetCtx& c, const Look& l, const DataState& ds,
     if (fh > 0) g.fillRound(Rect(track.x, track.bottom() - fh, track.w, fh < 10 ? 10 : fh), 10, ac);
     g.textFit(valText, r.x + r.w / 2, r.y + 9, r.w - 10, Font::M, kText, align::kTC);
     g.textFit(label, r.x + r.w / 2, r.bottom() - 7, r.w - 10, Font::S, kTextDim, align::kBC);
+  } else if (r.w < 150) {
+    // Narrow tile: label, then value, then the track.
+    g.textFit(label, r.x + 10, r.y + 9, r.w - 18, Font::S, kTextDim, align::kTL);
+    g.textFit(valText, r.x + 10, r.y + 26, r.w - 18, r.h >= 80 ? Font::L : Font::M, c.dragging ? ac : kText, align::kTL);
+    int th = r.h >= 80 ? 22 : 16;
+    Rect track(r.x + 10, r.bottom() - 10 - th, r.w - 20, th);
+    g.fillRound(track, th / 2, kOutline);
+    int fw = (int)(track.w * frac);
+    if (fw > 0) g.fillRound(Rect(track.x, track.y, fw < th ? th : fw, track.h), th / 2, ac);
+    g.disc(track.x + (track.w - th) * frac + th / 2.0f, track.y + th / 2.0f, th / 2.0f - 3, kText);
   } else {
     int isz = 18;
     std::string icon = iconOf(c, rule);

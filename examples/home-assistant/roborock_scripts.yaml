@@ -1,0 +1,85 @@
+# Example Home Assistant scripts for the Pocket Control Deck Roborock pages.
+# Paste into scripts.yaml (or Settings > Automations & Scenes > Scripts > YAML mode)
+# and replace the placeholder entity ids, area ids and segment ids with yours.
+#
+# Room cleaning options (pick the one that fits your HA version and robot):
+#
+#  A) Areas (recommended, HA 2025.x+): map Roborock segments to HA areas once
+#     (vacuum entity > gear icon > "Map vacuum segments to areas"), then the deck
+#     calls vacuum.clean_area with the selected areas: no segment ids needed.
+#     The default deck config already does this with "${group:rooms}".
+#
+#  B) Segment ids: find them with the roborock.get_maps action (Developer tools >
+#     Actions > "Roborock: Get maps", response lists room names and ids), then use
+#     vacuum.send_command / app_segment_clean (script below), or give each room
+#     chip "segments": [16] and use "${group:rooms.segments}" in the deck action.
+#
+#  C) Scripts: wrap whatever your integration supports in a script and call it
+#     from the deck with { "type": "ha_script", "script": "script.vacuum_clean_rooms",
+#     "variables": { "rooms": "${group:rooms}" } }.
+
+vacuum_clean_rooms:
+  alias: "Vacuum: clean selected rooms"
+  description: "Called by the deck with variables.rooms = list of HA area ids."
+  mode: single
+  fields:
+    rooms:
+      description: "Area ids, e.g. [kitchen, hallway]"
+      example: "[kitchen]"
+  sequence:
+    - action: vacuum.clean_area
+      target:
+        entity_id: vacuum.roborock_s8          # <- your vacuum
+      data:
+        cleaning_area_id: "{{ rooms }}"
+
+vacuum_clean_segments:
+  alias: "Vacuum: clean segments (app_segment_clean)"
+  description: "Uses Roborock segment ids from roborock.get_maps. Supports repeat 1-3."
+  mode: single
+  fields:
+    segments:
+      description: "Roborock segment ids, e.g. [16, 17]"
+    repeat:
+      description: "Number of passes (1-3)"
+      default: 1
+  sequence:
+    - action: vacuum.send_command
+      target:
+        entity_id: vacuum.roborock_s8
+      data:
+        command: app_segment_clean
+        params:
+          - segments: "{{ segments }}"
+            repeat: "{{ repeat | default(1) }}"
+
+# Per-room shortcuts (one deck button each, no selection needed)
+vacuum_clean_kitchen:
+  alias: "Vacuum: kitchen"
+  sequence:
+    - action: script.vacuum_clean_rooms
+      data:
+        rooms: [kitchen]
+
+# Dock functions differ per model and dock. These two scripts are what the
+# default deck config looks for (buttons stay hidden until the scripts exist).
+# Replace the body with the actions/buttons your Roborock integration exposes
+# for your dock (check your vacuum's device page in HA). The command names
+# below are examples only and are not supported by every model.
+roborock_empty_dustbin:
+  alias: "Roborock: empty dustbin"
+  sequence:
+    - action: vacuum.send_command
+      target:
+        entity_id: vacuum.roborock_s8
+      data:
+        command: app_start_collect_dust   # model specific - verify for your dock
+
+roborock_wash_mop:
+  alias: "Roborock: wash mop"
+  sequence:
+    - action: vacuum.send_command
+      target:
+        entity_id: vacuum.roborock_s8
+      data:
+        command: app_start_wash            # model specific - verify for your dock

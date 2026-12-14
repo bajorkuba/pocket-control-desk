@@ -83,7 +83,7 @@
               "thresholds": [ { "max": 9, "color": "#2ECC71" }, { "max": 35.4, "color": "#F5C451" }, { "color": "#FF4D4F" } ] },
             { "id": "purifier", "type": "toggle", "x": 2, "y": 2, "label": "Purifier", "icon": "purifier", "entity": "fan.air_purifier", "color": "#2ECC71",
               "visible_if": [ { "exists": "fan.air_purifier" } ] },
-            { "id": "purifier_page", "type": "nav", "x": 3, "y": 2, "label": "Purifier", "icon": "chevron_right", "action": { "type": "nav", "to": "page:purifier" },
+            { "id": "purifier_page", "type": "nav", "x": 3, "y": 2, "label": "Purifier controls", "icon": "fan", "action": { "type": "nav", "to": "page:purifier" },
               "visible_if": [ { "exists": "fan.air_purifier" } ] }
           ]
         },

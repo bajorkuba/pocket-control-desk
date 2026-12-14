@@ -1,0 +1,26 @@
+# Example scenes used by the default Lights page. Adjust entity ids and values.
+# scenes.yaml
+- name: Office
+  id: office
+  entities:
+    light.office: { state: "on", brightness: 230, color_temp_kelvin: 4500 }
+- name: Living room
+  id: living_room
+  entities:
+    light.living_room: { state: "on", brightness: 180, color_temp_kelvin: 3000 }
+- name: Evening
+  id: evening
+  entities:
+    light.living_room: { state: "on", brightness: 90, color_temp_kelvin: 2400 }
+    light.kitchen: { state: "on", brightness: 60 }
+- name: Movie mode
+  id: movie_mode
+  entities:
+    light.living_room: { state: "on", brightness: 25, rgb_color: [60, 40, 255] }
+    light.kitchen: "off"
+
+# Optional: a light group used by the "Downstairs" toggle (configuration.yaml)
+# light:
+#   - platform: group
+#     name: Downstairs
+#     entities: [light.kitchen, light.living_room]

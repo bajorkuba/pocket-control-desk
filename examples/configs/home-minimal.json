@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "meta": { "name": "Home minimal", "description": "Home Assistant only: lights, one air quality sensor and the vacuum." },
+  "device": { "name": "Kitchen Deck", "hostname": "kitchendeck", "timezone": "CET-1CEST,M3.5.0,M10.5.0/3" },
+  "power": { "mode": "home", "home": { "dim_after_s": 15, "off_after_s": 30, "sleep_after_min": 30, "lift_to_wake": true } },
+  "demo": { "enabled": false },
+  "backends": { "home_assistant": { "enabled": true, "url": "http://homeassistant.local:8123" } },
+  "active_profile": "home",
+  "profiles": [
+    { "id": "home", "name": "HOME", "accent": "#3D8BFF",
+      "pages": [
+        { "id": "main", "title": "Home", "icon": "home", "layout": "3x2",
+          "widgets": [
+            { "id": "kitchen", "type": "toggle", "x": 0, "y": 0, "label": "Kitchen", "icon": "kitchen", "entity": "light.kitchen", "color": "#FFC940" },
+            { "id": "living", "type": "toggle", "x": 1, "y": 0, "label": "Living room", "icon": "sofa", "entity": "light.living_room", "color": "#FFC940" },
+            { "id": "co2", "type": "sensor", "x": 2, "y": 0, "label": "CO₂", "entity": "sensor.living_room_co2", "decimals": 0, "stale_after_s": 900,
+              "thresholds": [ { "max": 800, "color": "#2ECC71", "label": "Good" }, { "max": 1200, "color": "#F5C451", "label": "Fair" }, { "color": "#FF4D4F", "label": "Ventilate" } ] },
+            { "id": "vacuum", "type": "status", "x": 0, "y": 1, "w": 2, "label": "Vacuum", "icon": "vacuum", "entity": "vacuum.robot",
+              "sublabel": "Battery {attr:battery_level}%" },
+            { "id": "clean", "type": "button", "x": 2, "y": 1, "label": "Clean", "icon": "broom", "entity": "vacuum.robot", "value": "cleaning",
+              "action": { "type": "ha", "service": "vacuum.start", "target": { "entity_id": "vacuum.robot" } },
+              "visible_if": [ { "feature": { "entity": "vacuum.robot", "bit": 8192 } } ] }
+          ] },
+        { "id": "settings", "title": "Settings", "icon": "gear", "kind": "settings" }
+      ] }
+  ]
+}

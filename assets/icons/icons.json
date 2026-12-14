@@ -2,7 +2,7 @@
   "$comment": "Pocket Control Deck icon set. 24x24 grid, stroke width 2 unless changed with [\"w\", n]. Commands: l=line, p=polyline, P=closed polyline, F=filled convex polygon, c=circle, C=filled circle, a=arc(cx,cy,r,deg0,deg1; 0deg=3 o'clock, clockwise), r=round-rect stroke, R=filled round-rect. Generated into src/generated/pcd_icons.h and web/js/icons.js by tools/build_web.py.",
   "power": [["a",12,13,7.5,300,600],["l",12,3,12,11]],
   "bulb": [["a",12,10,6.5,140,400],["l",9.5,15.5,9.5,18],["l",14.5,15.5,14.5,18],["l",9.5,18,14.5,18],["l",10.5,21,13.5,21]],
-  "fan": [["C",12,12,2.2],["F",12,9.6,8.4,3.6,14.6,3.2],["F",14.1,13.2,21.2,14,18.2,19.2],["F",9.9,13.2,5.8,19.8,2.8,14.4],["c",12,12,10.2]],
+  "fan": [["c",12,12,10.2],["C",12,12,2.2],["F",12,9.6,8.4,3.6,14.6,3.2],["F",14.1,13.2,21.2,14,18.2,19.2],["F",9.9,13.2,5.8,19.8,2.8,14.4]],
   "thermometer": [["r",10,3,4,12.5,2],["c",12,18,3.5],["C",12,18,1.6],["l",12,9,12,15.5]],
   "droplet": [["a",12,14.5,5.5,330,570],["l",16.76,11.75,12,3],["l",7.24,11.75,12,3]],
   "air": [["l",3,8,14,8],["a",14,5.5,2.5,90,-180],["l",3,12,19,12],["a",19,9.5,2.5,90,-180],["l",3,16,13,16],["a",13,18.5,2.5,270,540]],
