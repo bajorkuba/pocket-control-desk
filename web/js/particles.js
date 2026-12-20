@@ -71,7 +71,7 @@ void main() {
   float persp = 2.6 / z;
   gl_PointSize = uPx * mix(3.2, 2.1, s) * persp * (0.6 + 0.8 * fract(aSeed.w * 7.13));
   vColor = palette(aHue + phi / 6.2831853 * 0.35 + uTime * 0.02);
-  vAlpha = mix(0.85, 0.55, s) * smoothstep(5.5, 1.6, z);
+  vAlpha = mix(0.85, 0.55, s) * (1.0 - smoothstep(1.6, 5.5, z));   // edges must ascend (GLSL spec)
 }`;
 
 const FS = `#version 300 es
