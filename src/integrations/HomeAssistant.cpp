@@ -168,7 +168,12 @@ void HaClient::start(uint32_t now) {
   } else {
     ws_.begin(host.c_str(), port, path.c_str(), "");
   }
-  ws_.setReconnectInterval(0x7FFFFFFF);  // we handle reconnects (exponential backoff)
+  // arduinoWebSockets connects only when millis() - lastFail >= interval, and
+  // begin() sets lastFail to 0: a huge interval therefore blocked even the
+  // first connection (found on hardware: HA never connected while REST worked).
+  // 5 s lets the first attempt start at once and limits retries inside one of
+  // our attempts; our own timeout and backoff still decide when to start over.
+  ws_.setReconnectInterval(5000);
   ws_.enableHeartbeat(15000, 5000, 2);   // transport keep-alive in addition to HA ping
   state_ = State::Connecting;
   started_ = true;

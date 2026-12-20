@@ -80,7 +80,12 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
   data fragmented the memory TCP needs; and the WebSocket library reports a failed connect/upgrade only by
   silence. Fixed: `heap_caps_malloc_extmem_enable(64)` (app data → PSRAM), memory summary at start-up,
   HA stage logs (WebSocket open / authenticated / ready), failure reason + retry delay, and a one-off REST
-  probe that reports the cause (`ha diagnosis: …`). **Not yet re-tested on the device.**
+  probe that reports the cause (`ha diagnosis: …`).
+* ✅ On the device after that fix: internal heap free 115 KB, largest block 110 KB (was 5.6 KB); Wi-Fi joins.
+  The probe reported "HTTP and the token work, but the WebSocket did not open".
+* ❌→🔧 Root cause: `setReconnectInterval(0x7FFFFFFF)` on the arduinoWebSockets client. The library connects
+  only when `millis() - lastFail >= interval` and `begin()` sets `lastFail` to 0, so it never attempted the
+  first connection. Same bug in the OBS client. Fixed with a 5 s interval. **Compiled; not yet re-tested.**
 
 ## Port A sensors (2026-12-20)
 * ✅ compiled + host-tested: Unit ToF4M hand height (filter, OSC stream, WebSocket stream on :81,

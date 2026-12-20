@@ -123,7 +123,12 @@ void ObsClient::loop(uint32_t now, bool wifiUp) {
       t = target_;
     }
     ws_.begin(t.host.c_str(), t.port, "/", "obswebsocket.json");
-    ws_.setReconnectInterval(0x7FFFFFFF);
+    // arduinoWebSockets connects only when millis() - lastFail >= interval, and
+    // begin() sets lastFail to 0: a huge interval therefore blocked even the
+    // first connection (found on hardware: HA never connected while REST worked).
+    // 5 s lets the first attempt start at once and limits retries inside one of
+    // our attempts; our own timeout and backoff still decide when to start over.
+    ws_.setReconnectInterval(5000);
     started_ = true;
     startedAt_ = now;
     link_ = LinkState::Connecting;
