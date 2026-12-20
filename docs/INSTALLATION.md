@@ -43,7 +43,8 @@ pio device monitor -e core2                # serial log at 115200 baud (Ctrl+C t
 
 * If auto-detection picks the wrong port: `pio run -e core2 -t upload --upload-port /dev/cu.wchusbserial*`
   (macOS) or `--upload-port COM5` (Windows).
-* If uploads fail at 921600 baud, set `upload_speed = 460800` in `platformio.ini`.
+* If uploads fail (`Unable to verify flash chip connection`), set `upload_speed = 115200` in the `[env:core2]`
+  section of `platformio.ini` (default 460800; 921600 proved unreliable with the Core2's CH9102 on macOS).
 * Optional: `pio run -e core2 -t uploadfs` writes `data/` (gzipped web UI) to LittleFS. Not required —
   the firmware falls back to its embedded copy — but useful when iterating on the web UI without
   reflashing. **Warning:** `uploadfs` replaces the whole filesystem including `/config` and uploaded icons;

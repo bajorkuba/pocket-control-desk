@@ -3,7 +3,7 @@
 | Symptom | Cause / fix |
 |---|---|
 | `pio run` cannot download packages | Needs access to `github.com` and `objects.githubusercontent.com` (all packages are pinned GitHub releases/tags). Behind a TLS-inspecting proxy set `REQUESTS_CA_BUNDLE`/`SSL_CERT_FILE`; note that the pioarduino platform uses its own Python venv (`~/.platformio/penv`) with its own `certifi` bundle. |
-| Upload fails / no serial port | Install the CH9102 driver (Windows/macOS), use a data-capable USB-C cable, lower `upload_speed` to 460800, pass `--upload-port`. Close any serial monitor first. |
+| Upload fails / no serial port | Install the CH9102 driver (Windows/macOS), use a data-capable USB-C cable, lower `upload_speed` (in `[env:core2]`) to 115200, pass `--upload-port`. Close any serial monitor first. |
 | Screen stays black after flashing | Check the serial log (`pio device monitor`). An unexpected panel revision needs M5GFX ≥ 0.2.27 (pinned 0.3.1). Hold power 6 s, reconnect USB, reflash. |
 | DEMO badge always shown | Demo mode is on: Device tab → Demo mode off (or Settings page → Demo toggle). In demo mode nothing is sent to real systems. |
 | SAFE badge | The deck crashed three times in a row and booted the embedded default configuration. Check `/api/logs`, fix the configuration (Backup → restore previous), reboot. |

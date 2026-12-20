@@ -19,7 +19,7 @@
 | Haptics | vibration motor on a PMIC output | tap / confirm / error / warning patterns |
 | microSD | TF slot on the display SPI bus (CS GPIO4) | optional configuration backups (accessed from the UI task only) |
 | Battery | internal 500 mAh LiPo | `power.battery_mah` adapts runtime estimates to a larger compatible cell |
-| USB | USB-C, CH9102 USB-UART | flashing at 921600 baud, charging |
+| USB | USB-C, CH9102 USB-UART | flashing at 460800 baud, charging |
 
 **Do not confuse** with Core2 v1.0 (MPU6886, AXP192), Core2 v1.1 (AXP2101) or CoreS3 (ESP32-S3, different
 camera/IMU/PMIC). The firmware uses only M5Unified's board-independent APIs, so it also runs on v1.0/v1.1,
