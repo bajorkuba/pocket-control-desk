@@ -139,6 +139,11 @@ bool callServiceMessage(uint32_t id, const std::string& actionJson, std::string&
     d["service"] = "turn_on";
     d["target"]["entity_id"] = a["script"];
     if (a["variables"].is<JsonObject>()) d["service_data"]["variables"] = a["variables"];
+  } else if (type == "ha_event") {
+    // fire_event (WebSocket API, admin token): e.g. tag_scanned for tag triggers.
+    d["type"] = "fire_event";
+    d["event_type"] = a["event"];
+    if (a["data"].is<JsonObject>()) d["event_data"] = a["data"];
   } else if (type == "ha_scene") {
     d["domain"] = "scene";
     d["service"] = "turn_on";

@@ -520,6 +520,137 @@
      }
     }
    }
+  },
+  "sensors": {
+   "type": "object",
+   "description": "Optional Port A units (docs/SENSORS.md).",
+   "additionalProperties": false,
+   "properties": {
+    "tof": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Unit ToF4M (VL53L1X): hand height.",
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "min_cm": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 395
+      },
+      "max_cm": {
+       "type": "number",
+       "minimum": 5,
+       "maximum": 400
+      },
+      "rate_hz": {
+       "type": "integer",
+       "minimum": 5,
+       "maximum": 50
+      },
+      "smoothing": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 0.95
+      },
+      "invert": {
+       "type": "boolean"
+      },
+      "timeout_ms": {
+       "type": "integer",
+       "minimum": 50,
+       "maximum": 5000
+      },
+      "websocket": {
+       "type": "boolean"
+      },
+      "outputs": {
+       "type": "array",
+       "maxItems": 4,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "osc",
+         "address"
+        ],
+        "properties": {
+         "osc": {
+          "type": "string"
+         },
+         "address": {
+          "type": "string",
+          "pattern": "^/"
+         },
+         "presence_address": {
+          "type": "string",
+          "pattern": "^(/.*)?$"
+         },
+         "min": {
+          "type": "number"
+         },
+         "max": {
+          "type": "number"
+         },
+         "when_absent": {
+          "enum": [
+           "zero",
+           "hold",
+           "max"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "nfc": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Unit NFC (ST25R3916): tags trigger actions.",
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "ha_tag_event": {
+       "type": "boolean"
+      },
+      "repeat_ms": {
+       "type": "integer",
+       "minimum": 300,
+       "maximum": 60000
+      },
+      "unknown_action": {
+       "$ref": "#/$defs/action"
+      },
+      "tags": {
+       "type": "array",
+       "maxItems": 64,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "uid"
+        ],
+        "properties": {
+         "uid": {
+          "type": "string",
+          "pattern": "^([0-9A-Fa-f]{2}[:\\- ]?){3,9}[0-9A-Fa-f]{2}$"
+         },
+         "label": {
+          "type": "string",
+          "maxLength": 32
+         },
+         "action": {
+          "$ref": "#/$defs/action"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "$defs": {
@@ -534,6 +665,7 @@
       "ha",
       "ha_script",
       "ha_scene",
+      "ha_event",
       "companion",
       "http",
       "osc",
@@ -898,6 +1030,29 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 10000
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ha_event"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "event"
+      ],
+      "properties": {
+       "event": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]{1,64}$"
+       },
+       "data": {
+        "type": "object"
        }
       }
      }

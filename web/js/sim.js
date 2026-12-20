@@ -162,6 +162,7 @@ export class DemoBackend {
     await new Promise((r) => setTimeout(r, 80 + Math.random() * 200));
     if (this.failures && Math.random() < 0.025) return { kind: "failed", message: "simulated backend error" };
     const t = action.type;
+    if (t === "ha_event") return this.fault() ? { kind: "rejected", message: "Home Assistant offline (simulated)" } : { kind: "acked", message: "event fired (demo)" };
     if (t === "ha" || t === "ha_script" || t === "ha_scene") {
       if (this.fault()) return { kind: "rejected", message: "Home Assistant offline (simulated)" };
       return this.ha(action);

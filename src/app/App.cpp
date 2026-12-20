@@ -1,6 +1,7 @@
 #include "app/App.h"
 
 #include <ArduinoJson.h>
+#include <M5Unified.h>
 #include <WiFi.h>
 #include <esp_mac.h>
 #include <esp_sntp.h>
@@ -69,6 +70,11 @@ void App::setup() {
   PCD_LOGI("app", "Pocket Control Deck %s, reset: %s, crashes: %u", PCD_FW_VERSION, sys_.resetReason(),
            (unsigned)sys_.crashCount());
   hal_.begin();
+  sensors_.begin(
+      M5.getPin(m5::pin_name_t::port_a_sda), M5.getPin(m5::pin_name_t::port_a_scl),
+      [this](const HandState& s, bool ok) { onHand(s, ok); },
+      [this](const std::string& uid, const std::string& type) { onNfcTag(uid, type); },
+      [this]() { return wifi_.connected(); });
   gfx_.begin(&hal_.display());
   fb_.attach(&hal_);
   // Boot splash
@@ -208,8 +214,74 @@ void App::applyConfig(std::shared_ptr<Config> cfgIn, bool initial) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Port A sensors (hal/Sensors). Callbacks run on the sensor task.
+// ---------------------------------------------------------------------------
+void App::onHand(const HandState& s, bool ok) {
+  char attrs[120];
+  snprintf(attrs, sizeof(attrs), "{\"value\":%.3f,\"present\":%s,\"unit_of_measurement\":\"cm\"}", s.value,
+           s.present ? "true" : "false");
+  char state[16];
+  if (!ok) snprintf(state, sizeof(state), "unavailable");
+  else if (!s.present) snprintf(state, sizeof(state), "unknown");  // no hand in range
+  else snprintf(state, sizeof(state), "%.0f", s.cm);
+  store_.update("local:hand", state, attrs, "", 0, millis());
+}
+
+uint32_t App::submitAux(ActionType t, const std::string& json, const char* key) {
+  ActionRequest req;
+  req.id = queue_.nextId();
+  req.type = t;
+  req.json = json;
+  req.ttlMs = 4000;
+  req.widgetKey = key;
+  uint32_t id = req.id;
+  return queue_.push(std::move(req), millis(), 0) == ActionQueue::Push::Ok ? id : 0;
+}
+
+void App::onNfcTag(const std::string& uid, const std::string& type) {
+  auto cfg = configShared();
+  if (!cfg) return;
+  const NfcConfig& n = cfg->sensors.nfc;
+  const NfcTag* tag = n.find(uid);
+  JsonDocument a;
+  a["label"] = tag ? tag->label : std::string();
+  a["known"] = tag != nullptr;
+  a["type"] = type;
+  std::string attrs;
+  serializeJson(a, attrs);
+  store_.update("local:nfc", uid, attrs, "", 0, millis());
+  // Home Assistant tag trigger (platform: tag, tag_id: <uid>). In demo mode the
+  // worker routes this to the simulated backend like every other action.
+  if (n.haTagEvent) {
+    JsonDocument e;
+    e["type"] = "ha_event";
+    e["event"] = "tag_scanned";
+    e["data"]["tag_id"] = uid;
+    e["data"]["name"] = tag ? tag->label : std::string();
+    std::string ej;
+    serializeJson(e, ej);
+    submitAux(ActionType::HaEvent, ej, "nfc/ha");
+  }
+  const std::string& act = tag ? tag->action : n.unknownAction;
+  ActionType at = tag ? tag->actionType : n.unknownActionType;
+  if (!act.empty()) {
+    if (isLocalAction(at)) uiCommands_.push(std::string(act));
+    else submitAux(at, act, "nfc/action");
+  }
+  std::string label = tag && !tag->label.empty() ? tag->label : uid;
+  bool known = tag != nullptr;
+  uiJobs_.push([this, label, known]() {
+    uint32_t now = millis();
+    power_.activity(now);
+    fb_.play(known ? Pattern::Confirm : Pattern::Tap, now);
+    ui_.showToast("NFC: " + label, known ? palette::kGood : palette::kTextDim);
+  });
+}
+
 void App::configureBackends(const Config& cfg) {
   bool demo = cfg.settings.demo;
+  sensors_.configure(cfg);
   // Home Assistant
   HaClient::Settings hs;
   hs.cfg = cfg.ha;
@@ -1109,6 +1181,10 @@ std::string App::statusJson() {
   w["rssi"] = wifi_.rssi();
   w["setup_ap"] = wifi_.setupApActive();
   w["disconnects"] = wifi_.disconnectCount();
+  JsonObject sn = d["sensors"].to<JsonObject>();
+  sn["tof"] = sensors_.tofStatus();
+  sn["nfc"] = sensors_.nfcStatus();
+  sn["stream_clients"] = sensors_.wsClients();
   JsonObject b = d["battery"].to<JsonObject>();
   b["percent"] = batteryPercent();
   b["millivolts"] = battery_.millivolts();

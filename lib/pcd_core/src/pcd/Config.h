@@ -52,6 +52,7 @@ enum class ActionType : uint8_t {
   Ha,         // Home Assistant action (service call)
   HaScript,   // script.turn_on with variables
   HaScene,    // scene.turn_on
+  HaEvent,    // fire a Home Assistant event (e.g. tag_scanned); needs an admin token
   Companion,  // Companion HTTP remote: /api/location/<page>/<row>/<column>/...
   Http,       // generic HTTP request
   Osc,        // OSC over UDP
@@ -232,8 +233,55 @@ struct Settings {
   bool demo = false, demoFailures = true, demoBattery = false;
 };
 
+// Units on Port A (Grove, I2C). Both are optional; a missing unit is reported,
+// never simulated.
+struct HandOutput {                 // continuous OSC stream of the hand value
+  std::string osc;                  // id of an OSC target in backends.osc
+  std::string address;              // receives a float between `min` and `max`
+  std::string presenceAddress;      // optional: receives 1 / 0 when the hand appears / leaves
+  float min = 0, max = 1;
+  enum class Absent : uint8_t { Zero, Hold, Max } whenAbsent = Absent::Zero;
+};
+
+struct TofConfig {                  // Unit ToF4M (VL53L1X): hand height
+  bool enabled = false;
+  float minCm = 0, maxCm = 120;     // hand height mapped to 0..1
+  uint16_t rateHz = 30;
+  float smoothing = 0.35f;          // 0 = raw, 0.9 = very smooth
+  bool invert = false;
+  uint16_t timeoutMs = 400;         // hand counts as gone after this long out of range
+  bool websocket = true;            // stream on ws://<deck>:81/
+  std::vector<HandOutput> outputs;
+};
+
+struct NfcTag {
+  std::string uid, label;           // uid: upper-case hex, no separators
+  std::string action;               // action JSON (optional)
+  ActionType actionType = ActionType::None;
+};
+
+struct NfcConfig {                  // Unit NFC (ST25R3916): tags trigger actions
+  bool enabled = false;
+  bool haTagEvent = true;           // fire Home Assistant `tag_scanned` for every tag
+  uint16_t repeatMs = 2000;         // same tag again only after this long away from the reader
+  std::vector<NfcTag> tags;
+  std::string unknownAction;        // action for tags not listed (optional)
+  ActionType unknownActionType = ActionType::None;
+  const NfcTag* find(const std::string& uid) const {
+    for (const auto& t : tags)
+      if (t.uid == uid) return &t;
+    return nullptr;
+  }
+};
+
+struct SensorsConfig {
+  TofConfig tof;
+  NfcConfig nfc;
+};
+
 struct Config {
   int schema = kSchemaVersion;
+  SensorsConfig sensors;
   Settings settings;
   HaConfig ha;
   std::vector<CompanionConn> companion;

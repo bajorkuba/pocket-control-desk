@@ -18,6 +18,7 @@
 
 #include "core/SysMon.h"
 #include "hal/Hal.h"
+#include "hal/Sensors.h"
 #include "integrations/HomeAssistant.h"
 #include "integrations/Mqtt.h"
 #include "integrations/Obs.h"
@@ -91,6 +92,10 @@ class App : public UiHost {
   void loadConfig();
   void applyConfig(std::shared_ptr<Config> cfg, bool initial);
   void configureBackends(const Config& cfg);
+  void onHand(const HandState& s, bool sensorOk);
+  void onNfcTag(const std::string& uid, const std::string& type);
+  uint32_t submitAux(ActionType t, const std::string& json, const char* key);
+  SensorHub sensors_;
   void startTasks();
   static void netTask(void* arg);
   static void fetchTask(void* arg);

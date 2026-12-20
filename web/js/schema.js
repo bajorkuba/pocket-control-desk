@@ -34,6 +34,9 @@ export const ACTION_TYPES = {
   ha_script: { label: "Home Assistant script", fields: [
     { key: "script", kind: "entity", domain: "script", placeholder: "script.clean_kitchen", required: true },
     { key: "variables", kind: "json", placeholder: '{"rooms":"${group:rooms}"}' }] },
+  ha_event: { label: "Home Assistant event", fields: [
+    { key: "event", kind: "text", placeholder: "tag_scanned", required: true },
+    { key: "data", kind: "json", placeholder: '{"tag_id":"04A2B3C4D5E680"}' }] },
   ha_scene: { label: "Home Assistant scene", fields: [
     { key: "scene", kind: "entity", domain: "scene", placeholder: "scene.movie", required: true }] },
   companion: { label: "Companion button", fields: [
@@ -132,6 +135,7 @@ export function validateAction(a, cfg, path, out, depth = 0) {
   const be = cfg.backends || {};
   const has = (list, id) => (be[list] || []).some((x) => x.id === id);
   if (a.type === "ha" && a.service && !/^[a-z0-9_]+\.[a-z0-9_]+$/.test(a.service)) err(path + ".service", "must look like 'domain.service'");
+  if (a.type === "ha_event" && a.event && !/^[A-Za-z0-9_.-]{1,64}$/.test(a.event)) err(path + ".event", "must be an event type such as tag_scanned");
   if (a.type === "companion" && a.connection && !has("companion", a.connection)) err(path + ".connection", "unknown Companion connection");
   if (a.type === "osc" && a.target && !has("osc", a.target)) err(path + ".target", "unknown OSC target");
   if (a.type === "osc" && a.address && !a.address.startsWith("/")) err(path + ".address", "must start with '/'");
@@ -211,7 +215,47 @@ export function validateConfig(cfg) {
     });
   });
   if (cfg.active_profile && !pids.has(cfg.active_profile)) warn("active_profile", "unknown profile, the first one is used");
+  validateSensors(cfg, out);
   return out;
+}
+
+// Mirrors parseSensors() in the firmware.
+export function normalizeUid(raw) {
+  const hex = String(raw || "").replace(/[:\- ]/g, "").toUpperCase();
+  return /^[0-9A-F]+$/.test(hex) && [8, 14, 20].includes(hex.length) ? hex : "";
+}
+
+function validateSensors(cfg, out) {
+  const err = (p, m) => out.push({ level: "error", path: p, message: m });
+  const s = cfg.sensors;
+  if (!s) return;
+  const t = s.tof;
+  if (t) {
+    const min = t.min_cm ?? 0, max = t.max_cm ?? 120;
+    if (min < 0 || max > 400 || max - min < 5) err("sensors.tof.max_cm", "need 0 <= min_cm < max_cm <= 400 with at least 5 cm between them");
+    if (t.rate_hz !== undefined && (t.rate_hz < 5 || t.rate_hz > 50)) err("sensors.tof.rate_hz", "must be between 5 and 50");
+    if (t.smoothing !== undefined && (t.smoothing < 0 || t.smoothing > 0.95)) err("sensors.tof.smoothing", "must be between 0 and 0.95");
+    if ((t.outputs || []).length > 4) err("sensors.tof.outputs", "at most 4 outputs");
+    (t.outputs || []).forEach((o, i) => {
+      const p = `sensors.tof.outputs[${i}]`;
+      if (!(cfg.backends?.osc || []).some((x) => x.id === o.osc)) err(p + ".osc", `unknown OSC target '${o.osc || ""}' (add it under backends.osc)`);
+      if (!o.address?.startsWith("/")) err(p + ".address", "must start with /");
+      if (o.presence_address && !o.presence_address.startsWith("/")) err(p + ".presence_address", "must start with /");
+      if (o.when_absent && !["zero", "hold", "max"].includes(o.when_absent)) err(p + ".when_absent", "must be zero, hold or max");
+    });
+  }
+  const n = s.nfc;
+  if (n) {
+    if (n.unknown_action) validateAction(n.unknown_action, cfg, "sensors.nfc.unknown_action", out);
+    const seen = new Set();
+    (n.tags || []).forEach((tag, i) => {
+      const p = `sensors.nfc.tags[${i}]`, uid = normalizeUid(tag.uid);
+      if (!uid) err(p + ".uid", "must be the tag's UID in hex, e.g. 04:A2:B3:C4:D5:E6:80");
+      else if (seen.has(uid)) err(p + ".uid", "duplicate tag " + uid);
+      seen.add(uid);
+      if (tag.action) validateAction(tag.action, cfg, p + ".action", out);
+    });
+  }
 }
 
 // Built-in settings page (mirrors builtinSettingsPage() in the firmware).

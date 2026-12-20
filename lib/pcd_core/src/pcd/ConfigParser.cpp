@@ -1,5 +1,7 @@
 #include "pcd/ConfigParser.h"
 
+#include "pcd/Sensors.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -52,7 +54,7 @@ struct NamedAction {
   ActionType type;
 };
 const NamedAction kActionNames[] = {
-    {"ha", ActionType::Ha},           {"ha_script", ActionType::HaScript}, {"ha_scene", ActionType::HaScene},
+    {"ha", ActionType::Ha},           {"ha_script", ActionType::HaScript}, {"ha_scene", ActionType::HaScene}, {"ha_event", ActionType::HaEvent},
     {"companion", ActionType::Companion}, {"http", ActionType::Http},     {"osc", ActionType::Osc},
     {"mqtt", ActionType::Mqtt},       {"tcp", ActionType::Tcp},           {"udp", ActionType::Udp},
     {"obs", ActionType::Obs},         {"gateway", ActionType::Gateway},   {"nav", ActionType::Nav},
@@ -298,6 +300,13 @@ bool validateAction(JsonVariantConst av, const Config& cfg, const std::string& p
       if (!s.empty() && !(startsWith(s, "script.") && isValidEntityId(s)))
         r.error(sub(path, "script"), "must be a script entity id, e.g. script.clean_kitchen");
       requireObjOpt("variables");
+      break;
+    }
+    case ActionType::HaEvent: {
+      std::string ev = requireStr("event");
+      if (!ev.empty() && (ev.size() > 64 || !isIdent(ev)))
+        r.error(sub(path, "event"), "must be an event type such as tag_scanned");
+      requireObjOpt("data");
       break;
     }
     case ActionType::HaScene: {
@@ -985,6 +994,81 @@ int migrateConfig(JsonDocument& doc, Report& r) {
 // ---------------------------------------------------------------------------
 // Top level
 // ---------------------------------------------------------------------------
+// "sensors": optional Port A units (see docs/SENSORS.md).
+void parseSensors(JsonObjectConst root, Config& c, Report& r) {
+  JsonObjectConst so = root["sensors"].as<JsonObjectConst>();
+  if (so.isNull()) return;
+  JsonObjectConst to = so["tof"].as<JsonObjectConst>();
+  if (!to.isNull()) {
+    TofConfig& t = c.sensors.tof;
+    const std::string p = "sensors.tof";
+    readBool(to, "enabled", t.enabled, r, p);
+    readFloat(to, "min_cm", t.minCm, r, p);
+    readFloat(to, "max_cm", t.maxCm, r, p);
+    if (t.minCm < 0 || t.maxCm > 400 || t.maxCm - t.minCm < 5)
+      r.error(sub(p, "max_cm"), "need 0 <= min_cm < max_cm <= 400 with at least 5 cm between them");
+    readNum(to, "rate_hz", t.rateHz, 5, 50, r, p);
+    readFloat(to, "smoothing", t.smoothing, r, p);
+    if (t.smoothing < 0 || t.smoothing > 0.95f) r.error(sub(p, "smoothing"), "must be between 0 and 0.95");
+    readBool(to, "invert", t.invert, r, p);
+    readNum(to, "timeout_ms", t.timeoutMs, 50, 5000, r, p);
+    readBool(to, "websocket", t.websocket, r, p);
+    size_t i = 0;
+    for (JsonVariantConst ov : to["outputs"].as<JsonArrayConst>()) {
+      std::string op = idx(p, "outputs", i++);
+      if (i > 4) {
+        r.error(op, "at most 4 outputs");
+        break;
+      }
+      JsonObjectConst oo = ov.as<JsonObjectConst>();
+      HandOutput o;
+      readStr(oo, "osc", o.osc, r, op, 48);
+      if (!c.findOsc(o.osc)) r.error(sub(op, "osc"), "unknown OSC target '" + o.osc + "' (add it under backends.osc)");
+      readStr(oo, "address", o.address, r, op, 120);
+      readStr(oo, "presence_address", o.presenceAddress, r, op, 120);
+      if (o.address.empty() || o.address[0] != '/') r.error(sub(op, "address"), "must start with /");
+      if (!o.presenceAddress.empty() && o.presenceAddress[0] != '/')
+        r.error(sub(op, "presence_address"), "must start with /");
+      readFloat(oo, "min", o.min, r, op);
+      readFloat(oo, "max", o.max, r, op);
+      std::string wa = getStr(oo, "when_absent", "zero");
+      if (wa == "zero") o.whenAbsent = HandOutput::Absent::Zero;
+      else if (wa == "hold") o.whenAbsent = HandOutput::Absent::Hold;
+      else if (wa == "max") o.whenAbsent = HandOutput::Absent::Max;
+      else r.error(sub(op, "when_absent"), "must be zero, hold or max");
+      t.outputs.push_back(o);
+    }
+  }
+  JsonObjectConst no = so["nfc"].as<JsonObjectConst>();
+  if (!no.isNull()) {
+    NfcConfig& n = c.sensors.nfc;
+    const std::string p = "sensors.nfc";
+    readBool(no, "enabled", n.enabled, r, p);
+    readBool(no, "ha_tag_event", n.haTagEvent, r, p);
+    readNum(no, "repeat_ms", n.repeatMs, 300, 60000, r, p);
+    if (!no["unknown_action"].isNull()) parseAction(no, "unknown_action", n.unknownAction, n.unknownActionType, c, p, r);
+    std::set<std::string> seen;
+    size_t i = 0;
+    for (JsonVariantConst tv : no["tags"].as<JsonArrayConst>()) {
+      std::string tp = idx(p, "tags", i++);
+      if (i > 64) {
+        r.error(tp, "at most 64 tags");
+        break;
+      }
+      JsonObjectConst tobj = tv.as<JsonObjectConst>();
+      NfcTag tag;
+      std::string raw;
+      readStr(tobj, "uid", raw, r, tp, 40);
+      tag.uid = normalizeUid(raw);
+      if (tag.uid.empty()) r.error(sub(tp, "uid"), "must be the tag's UID in hex, e.g. 04:A2:B3:C4:D5:E6:80");
+      else if (!seen.insert(tag.uid).second) r.error(sub(tp, "uid"), "duplicate tag " + tag.uid);
+      readStr(tobj, "label", tag.label, r, tp, 32);
+      if (!tobj["action"].isNull()) parseAction(tobj, "action", tag.action, tag.actionType, c, tp, r);
+      n.tags.push_back(std::move(tag));
+    }
+  }
+}
+
 bool parseConfig(JsonDocument& doc, Config& c, Report& r) {
   c = Config();
   if (!doc.is<JsonObject>()) {
@@ -997,6 +1081,7 @@ bool parseConfig(JsonDocument& doc, Config& c, Report& r) {
   c.schema = kSchemaVersion;
   parseSettings(root, c.settings, r);
   parseBackends(root, c, r);
+  parseSensors(root, c, r);
 
   JsonArrayConst profiles = root["profiles"].as<JsonArrayConst>();
   if (profiles.isNull() || profiles.size() == 0) {
@@ -1050,7 +1135,8 @@ bool parseConfig(JsonDocument& doc, Config& c, Report& r) {
   }
   // Unknown top-level keys are tolerated (forward compatibility) but reported.
   static const char* const known[] = {"schema", "device", "display", "power", "feedback", "navigation", "network",
-                                      "web", "ota", "demo", "backends", "profiles", "active_profile", "meta"};
+                                      "web", "ota", "demo", "backends", "profiles", "active_profile", "meta",
+                                      "sensors"};
   for (JsonPairConst kv : root) {
     bool k = false;
     for (auto n : known)

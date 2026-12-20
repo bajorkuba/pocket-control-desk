@@ -132,6 +132,7 @@ bool ActionWorker::exec(uint32_t id, const std::string& jsonIn, ActionType type,
     case ActionType::Ha:
     case ActionType::HaScript:
     case ActionType::HaScene:
+    case ActionType::HaEvent:
       if (!env_.ha->submit(id, json, err)) {
         kind = ResultKind::Rejected;
         msg = err;
