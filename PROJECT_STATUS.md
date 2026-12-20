@@ -93,7 +93,11 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
   new `ha_event` action, `local:nfc`), `sensors` config + validation (firmware, browser, JSON schema),
   configurator *Sensors* tab, `web/particles.html` (WebGL2, checked in headless Chromium),
   docs/SENSORS.md, `examples/configs/sensors-example.json`, `examples/home-assistant/nfc_tags.yaml`.
-* ⏳ hardware: neither unit has been connected yet. First check: *Sensors* tab status and `[sensors]` log lines.
+* ✅ hardware (2026-12-20): Unit ToF4M on Port A works after switching on the Grove 5 V supply
+  (`setPortPower`); `ToF ready: short mode`, hand stream on :81, `particles.html` reacts to the hand
+  (served from the Mac with `?ws=ws://<deck>:81/`). The first page load on macOS did not work; fixed by
+  ascending `smoothstep` edges in the shader (reversed edges are undefined in GLSL).
+* ⏳ hardware: Unit NFC not connected yet; OSC outputs to Resolume not tried yet.
 * Libraries: Pololu VL53L1X 1.3.1 (git), M5Unit-NFC 0.2.0 (git) + M5UnitUnified 0.6.5, M5Utility 0.3.2,
   M5HAL 0.1.4 (registry, exact versions). Port A uses Arduino `Wire` (I2C controller 0).
 
