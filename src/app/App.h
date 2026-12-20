@@ -92,6 +92,7 @@ class App : public UiHost {
   void loadConfig();
   void applyConfig(std::shared_ptr<Config> cfg, bool initial);
   void configureBackends(const Config& cfg);
+  void haProbe();
   void onHand(const HandState& s, bool sensorOk);
   void onNfcTag(const std::string& uid, const std::string& type);
   uint32_t submitAux(ActionType t, const std::string& json, const char* key);

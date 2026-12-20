@@ -53,6 +53,10 @@ class HaClient {
 
   // Fetch task: returns true once per (re)connect when a full resync is due.
   bool takeSyncRequest();
+  // Fetch task: true once per failure streak when the WebSocket never opened;
+  // the app then probes the REST API and reports what it found (setDiagnosis).
+  bool takeProbeRequest() { return probeRequested_.exchange(false); }
+  void setDiagnosis(const std::string& d);
   Settings settings() const;  // copy (thread-safe)
 
  private:
@@ -87,6 +91,9 @@ class HaClient {
   };
   BoundedQueue<Out> outbox_{16};
   std::atomic<bool> syncRequested_{false};
+  std::atomic<bool> probeRequested_{false};
+  bool probedThisStreak_ = false;
+  std::string diag_;
   Backoff backoff_{2000, 120000};
   uint32_t retryAt_ = 0;
   std::string caPem_;

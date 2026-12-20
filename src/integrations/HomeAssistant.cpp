@@ -58,8 +58,10 @@ std::string HaClient::statusText() const {
   switch (state_.load()) {
     case State::Disabled: return "disabled";
     case State::NoToken: return "no access token configured";
-    case State::Idle: return lastError_.empty() ? "waiting" : "retrying: " + lastError_;
-    case State::Connecting: return "connecting";
+    case State::Idle:
+      return (lastError_.empty() ? std::string("waiting") : "retrying: " + lastError_) +
+             (diag_.empty() ? "" : " - " + diag_);
+    case State::Connecting: return diag_.empty() ? "connecting" : "connecting - " + diag_;
     case State::Authenticating: return "authenticating";
     case State::Subscribing: return "subscribing";
     case State::Ready: return "connected (HA " + haVersion_ + ")";
@@ -74,6 +76,11 @@ std::string HaClient::version() const {
 }
 
 bool HaClient::takeSyncRequest() { return syncRequested_.exchange(false); }
+
+void HaClient::setDiagnosis(const std::string& d) {
+  Lock l(mu_);
+  diag_ = d;
+}
 
 bool HaClient::submit(uint32_t reqId, const std::string& json, std::string& error) {
   if (state_.load() != State::Ready) {
@@ -101,7 +108,17 @@ void HaClient::failAllPending(const char* why) {
 void HaClient::disconnected(const char* why) {
   State prev = state_.load();
   if (prev == State::Disabled || prev == State::AuthFailed || prev == State::NoToken) return;
+  uint32_t delayMs = backoff_.next(esp_random());
   if (prev == State::Ready) PCD_LOGW("ha", "disconnected: %s", why);
+  else PCD_LOGW("ha", "could not connect (%s while %s); retry in %u s", why,
+                prev == State::Connecting ? "opening the WebSocket" : prev == State::Authenticating ? "authenticating" : "subscribing",
+                (unsigned)(delayMs / 1000));
+  // The WebSocket library reports a failed TCP connect or upgrade only by
+  // silence, so ask the app to find out what is wrong (once per streak).
+  if (prev == State::Connecting && !probedThisStreak_) {
+    probedThisStreak_ = true;
+    probeRequested_ = true;
+  }
   {
     Lock l(mu_);
     lastError_ = why;
@@ -109,7 +126,6 @@ void HaClient::disconnected(const char* why) {
   store_->setSourceOnline(Source::HomeAssistant, false);
   failAllPending("Home Assistant connection lost");
   state_ = State::Idle;
-  uint32_t delayMs = backoff_.next(esp_random());
   retryAt_ = millis() + delayMs;
   ws_.disconnect();
   started_ = false;
@@ -178,6 +194,8 @@ void HaClient::loop(uint32_t now, bool wifiUp) {
     failAllPending("Home Assistant reconfigured");
     store_->setSourceOnline(Source::HomeAssistant, false);
     backoff_.reset();
+    probedThisStreak_ = false;
+    setDiagnosis("");
     retryAt_ = now;
     if (!s.cfg.enabled) state_ = State::Disabled;
     else if (s.token.empty()) state_ = State::NoToken;
@@ -196,7 +214,7 @@ void HaClient::loop(uint32_t now, bool wifiUp) {
   ws_.loop();
   st = state_.load();
   if ((st == State::Connecting || st == State::Authenticating || st == State::Subscribing) && now - connectedAt_ > 20000) {
-    disconnected("handshake timeout");
+    disconnected(st == State::Connecting ? "no WebSocket connection within 20 s" : "no answer within 20 s");
     return;
   }
   if (st != State::Ready) return;
@@ -242,7 +260,7 @@ void HaClient::onEvent(WStype_t type, uint8_t* payload, size_t len) {
   switch (type) {
     case WStype_CONNECTED:
       state_ = State::Authenticating;
-      PCD_LOGD("ha", "websocket open");
+      PCD_LOGI("ha", "WebSocket open, authenticating");
       break;
     case WStype_DISCONNECTED:
       if (state_.load() != State::AuthFailed) disconnected("connection closed");
@@ -291,7 +309,10 @@ void HaClient::handleText(const char* data, size_t len) {
       {
         Lock l(mu_);
         haVersion_ = in.haVersion;
+        diag_.clear();
       }
+      probedThisStreak_ = false;
+      PCD_LOGI("ha", "authenticated (Home Assistant %s)", in.haVersion.c_str());
       state_ = State::Subscribing;
       std::vector<std::string> ents;
       {

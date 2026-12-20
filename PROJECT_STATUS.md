@@ -74,6 +74,14 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
 * Gateway tests: **9/9 pass**.
 * JSON Schema validates all example configs.
 
+### Home Assistant on hardware (2026-12-20)
+* ❌→🔧 Log showed `ha connecting to 192.168.1.62:8123` every ~25 s and `low internal heap: free≈51 KB
+  largest=5620`. The framework keeps every allocation ≤ 4 KB in internal RAM with no Wi-Fi reserve, so app
+  data fragmented the memory TCP needs; and the WebSocket library reports a failed connect/upgrade only by
+  silence. Fixed: `heap_caps_malloc_extmem_enable(64)` (app data → PSRAM), memory summary at start-up,
+  HA stage logs (WebSocket open / authenticated / ready), failure reason + retry delay, and a one-off REST
+  probe that reports the cause (`ha diagnosis: …`). **Not yet re-tested on the device.**
+
 ## Port A sensors (2026-12-20)
 * ✅ compiled + host-tested: Unit ToF4M hand height (filter, OSC stream, WebSocket stream on :81,
   `local:hand`), Unit NFC tags (per-tag/unknown actions through the action queue, HA `tag_scanned` via the

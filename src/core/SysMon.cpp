@@ -58,6 +58,12 @@ void SysMon::tick(uint32_t now) {
   if (now - lastTick_ < 10000) return;
   lastTick_ = now;
   MemStats m = mem();
+  static bool reported = false;
+  if (!reported) {
+    reported = true;
+    PCD_LOGI("sys", "memory: internal free=%u largest=%u, PSRAM free=%u of %u", (unsigned)m.heapFree,
+             (unsigned)m.heapLargest, (unsigned)m.psramFree, (unsigned)m.psramTotal);
+  }
   if (m.heapFree < lowest_) lowest_ = m.heapFree;
   if (m.heapFree < 24 * 1024 || m.heapLargest < 8 * 1024)
     PCD_LOGW("sys", "low internal heap: free=%u largest=%u", (unsigned)m.heapFree, (unsigned)m.heapLargest);

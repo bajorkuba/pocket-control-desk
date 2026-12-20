@@ -214,6 +214,43 @@ void App::applyConfig(std::shared_ptr<Config> cfgIn, bool initial) {
   }
 }
 
+// Home Assistant's WebSocket did not open: find out why with one plain REST
+// request (fetch task) and report it in the log and the Backends status.
+// Uses the stored token, so it is not a failed login unless the token is bad.
+void App::haProbe() {
+  auto cfg = configShared();
+  if (!cfg) return;
+  std::string base = cfg->ha.url;
+  while (!base.empty() && base.back() == '/') base.pop_back();
+  std::string token;
+  secrets_.get("ha_token", token);
+  HttpRequest rq;
+  rq.url = base + "/api/";
+  rq.headers.push_back({"Authorization", "Bearer " + token});
+  rq.timeoutMs = 5000;
+  rq.caFile = cfg->ha.caFile;
+  rq.insecure = cfg->ha.insecureTls;
+  HttpResponse rs;
+  httpRequest(rq, rs, 512);
+  std::string d;
+  if (rs.status <= 0)
+    d = "no HTTP connection to " + base + " (" + rs.error +
+        "): check the IP address and port 8123, and that the deck and Home Assistant are on the same network";
+  else if (rs.status == 401)
+    d = "Home Assistant answers but rejects the token (HTTP 401): create a new long-lived access token";
+  else if (rs.status == 403)
+    d = "Home Assistant refuses this deck (HTTP 403): its IP is probably banned after failed logins; remove it "
+        "from ip_bans.yaml in the Home Assistant config folder and restart Home Assistant";
+  else if (rs.status == 404)
+    d = base + "/api/ is not Home Assistant's API (HTTP 404): check the URL and port";
+  else if (rs.status == 200)
+    d = "HTTP and the token work, but the WebSocket did not open (memory or a proxy in between?)";
+  else
+    d = "unexpected answer from Home Assistant: HTTP " + std::to_string(rs.status);
+  PCD_LOGW("ha", "diagnosis: %s", d.c_str());
+  ha_.setDiagnosis(d);
+}
+
 // ---------------------------------------------------------------------------
 // Port A sensors (hal/Sensors). Callbacks run on the sensor task.
 // ---------------------------------------------------------------------------
@@ -402,6 +439,7 @@ void App::fetchLoop() {
       haResync();
       historyDue_ = true;
     }
+    if (!demo_ && ha_.takeProbeRequest()) haProbe();
     uint32_t now = millis();
     if (!demo_ && ha_.ready() && (historyDue_.exchange(false) || now - lastHistoryFetch_ > 10 * 60 * 1000)) {
       lastHistoryFetch_ = now;
