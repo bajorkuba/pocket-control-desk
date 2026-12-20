@@ -1,12 +1,23 @@
 # PROJECT_STATUS — Pocket Control Deck
 
-_Last updated: 2026-12-14 · firmware 0.1.0 · config schema 1_
+_Last updated: 2026-12-20 · firmware 0.1.0 · config schema 1_
 
 ## Summary
 
-All six phases are implemented to "compiles + host-tested" level. **No hardware testing has been done**:
-the code has never run on a Core2. Everything below marked ✅ is compile-tested and, where possible,
-covered by host tests; hardware validation is the next step (docs/TESTING.md checklist).
+All six phases are implemented to "compiles + host-tested" level. Hardware testing has only just started
+(see *Hardware results*); everything else marked ✅ is compile-tested and, where possible, covered by host
+tests; hardware validation continues with the docs/TESTING.md checklist.
+
+## Hardware results (Core2 v1.3, from the user's photo, 2026-12-20)
+* ✅ Flashed from macOS with `pio run -e core2 -t upload`; boots; display orientation, fonts, status bar
+  (profile chip, page dots, DEMO badge) and the setup screen with QR code render correctly.
+* ❌→🔧 Wi-Fi setup did not complete. Causes found in code: the setup screen blocked all input and the setup AP
+  was never stopped, so the deck stayed on the setup screen even after joining; the screen never showed
+  progress or failure reasons; the AP name was always `PocketDeck-0000` (`WiFi.macAddress()` before the driver
+  was up); the wizard saved Wi-Fi before the other settings and let phones auto-capitalise the SSID. Fixed:
+  live status (connecting / reason / connected + IP + QR), auto AP closes 2 min after joining, tap to close,
+  `/api/wifi/status`, wizard saves Wi-Fi last and follows the result. **Fix compiled and browser-tested only;
+  not yet re-tested on the device.**
 
 | Phase | Scope | State |
 |---|---|---|
@@ -91,7 +102,8 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
 * Choose a licence; add CI.
 
 ## Exact next implementation step
-Flash `pio run -e core2 -t upload` onto a Core2 v1.3, open the serial monitor, and walk through
-docs/TESTING.md "Hardware bring-up checklist" items 1–5 (display, touch, buttons, haptics, power).
+Re-flash the Wi-Fi setup fix and confirm the setup flow on the device (serial log `[wifi]` lines show the
+join result and reason). Then walk through docs/TESTING.md "Hardware bring-up checklist" items 1–5
+(display, touch, buttons, haptics, power).
 Fix any orientation/touch-mapping issue in `src/hal/Hal.cpp` first, then record measured currents in
 docs/HARDWARE.md and update this file.

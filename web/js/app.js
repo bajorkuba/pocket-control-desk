@@ -60,7 +60,8 @@ async function boot() {
   if (ping) {
     state.mode = "device";
     state.ping = ping;
-    if (ping.needs_password && ping.setup) return setupWizard();
+    // Setup network: run the wizard until the deck has a password and is online.
+    if (ping.setup && (ping.needs_password || !ping.wifi_ok)) return setupWizard();
     try {
       state.cfg = await api.config();
     } catch (e) {
@@ -339,7 +340,7 @@ async function wifiPanel(panel) {
   const draw = () => {
     clear(list);
     nets.forEach((n, i) => list.append(h("div", { class: "card inner" },
-      field("SSID", input(n.ssid, (v) => (n.ssid = v))),
+      field("SSID", noAuto(input(n.ssid, (v) => (n.ssid = v)))),
       field("Password", h("input", { type: "password", placeholder: n.has_password ? "••• (unchanged)" : "", onchange: (e) => (n.password = e.target.value) })),
       field("Priority (higher first)", input(n.priority ?? 0, (v) => (n.priority = Number(v)), "number")),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: n.static_ip, onchange: (e) => ((n.static_ip = e.target.checked), draw()) }), "Static IP"),
@@ -475,35 +476,89 @@ async function logsPanel(panel) {
 }
 
 // ------------------------------------------------------------------ first-time setup
-function setupWizard() {
-  const pw = h("input", { type: "password", placeholder: "admin password (8+ characters)", autocomplete: "new-password" });
-  const ssid = h("input", { placeholder: "Wi-Fi name (SSID)" });
-  const wpw = h("input", { type: "password", placeholder: "Wi-Fi password" });
-  const ha = h("input", { placeholder: "http://homeassistant.local:8123 (optional)" });
+// Phones capitalise and autocorrect text fields; Wi-Fi names are case-sensitive.
+const NO_AUTOCORRECT = { autocapitalize: "none", autocorrect: "off", spellcheck: "false", autocomplete: "off" };
+const noAuto = (el) => {
+  for (const [k, v] of Object.entries(NO_AUTOCORRECT)) el.setAttribute(k, v);
+  return el;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function setupWizard(problem) {
+  const havePw = !state.ping.needs_password;
+  const pw = h("input", { type: "password", placeholder: havePw ? "leave empty to keep it" : "admin password (8+ characters)", autocomplete: "new-password" });
+  const ssid = noAuto(h("input", { placeholder: "Wi-Fi name (SSID)" }));
+  const wpw = h("input", { type: "password", placeholder: "Wi-Fi password", autocomplete: "off" });
+  const ha = noAuto(h("input", { type: "url", placeholder: "http://homeassistant.local:8123 (optional)" }));
+  const finish = btn("Finish setup", async () => {
+    if ((!havePw || pw.value) && pw.value.length < 8) return toast("Admin password: at least 8 characters", "error");
+    if (!ssid.value) return toast("Enter your Wi-Fi name, or pick it with Scan", "error");
+    if (wpw.value && (wpw.value.length < 8 || wpw.value.length > 63)) return toast("Wi-Fi password: 8-63 characters", "error");
+    finish.disabled = true;
+    try {
+      if (pw.value) await api.put("/api/secrets", { admin_password: pw.value });
+      state.ping.needs_password = false;
+      if (ha.value) {
+        const cfg = await api.config();
+        cfg.backends = cfg.backends || {};
+        cfg.backends.home_assistant = { ...(cfg.backends.home_assistant || {}), enabled: true, url: ha.value };
+        await api.saveConfig(cfg);
+      }
+      // Wi-Fi last: right after this reply the deck starts joining the network,
+      // and the setup network can drop out for a moment while it changes channel.
+      await api.put("/api/wifi", [{ ssid: ssid.value, password: wpw.value, priority: 1 }]);
+      waitForWifi(ssid.value);
+    } catch (e) {
+      finish.disabled = false;
+      toast(e.message, "error");
+    }
+  }, "primary");
   clear($("#app")).append(h("div", { class: "wizard card pad" },
-    h("h2", {}, "Welcome to Pocket Control Deck"), h("p", {}, "Connected through the setup access point. Set an admin password and your Wi-Fi network."),
-    field("Admin password", pw, "Protects the configurator (username: admin)."), field("Wi-Fi network", ssid), field("Wi-Fi password", wpw),
+    h("h2", {}, "Welcome to Pocket Control Deck"),
+    h("p", {}, "Connected through the setup network. Set an admin password and your Wi-Fi network."),
+    problem ? h("p", { class: "error" }, problem) : null,
+    field("Admin password", pw, havePw ? "Already set; leave empty to keep it. User name: admin." : "Protects the configurator (user name: admin)."),
+    field("Wi-Fi network", ssid, "Names are case-sensitive. The deck supports 2.4 GHz Wi-Fi only."), field("Wi-Fi password", wpw),
     h("div", { class: "row" }, btn("Scan", async () => {
       const found = await api.get("/api/wifi/scan").catch(() => []);
-      modal("Networks", h("div", { class: "list" }, found.map((f) => h("button", { class: "list-item", onclick: (e) => ((ssid.value = f.ssid), e.target.closest(".modal-wrap").remove()) }, f.ssid, h("small", { class: "pill" }, f.rssi + " dBm")))));
+      modal("Networks", h("div", { class: "list" }, found.length ? found.map((f) => h("button", { class: "list-item", onclick: (e) => ((ssid.value = f.ssid), e.target.closest(".modal-wrap").remove()) }, f.ssid, h("small", { class: "pill" }, f.rssi + " dBm"))) : h("p", { class: "hint" }, "No networks found. Try again.")));
     })),
     field("Home Assistant URL", ha, "You can add the access token later in Backends."),
-    btn("Finish setup", async () => {
-      if (pw.value.length < 8) return toast("Admin password: at least 8 characters", "error");
-      try {
-        await api.put("/api/secrets", { admin_password: pw.value });
-        if (ssid.value) await api.put("/api/wifi", [{ ssid: ssid.value, password: wpw.value, priority: 1 }]);
-        if (ha.value) {
-          const cfg = await api.config();
-          cfg.backends = cfg.backends || {};
-          cfg.backends.home_assistant = { ...(cfg.backends.home_assistant || {}), enabled: true, url: ha.value };
-          await api.saveConfig(cfg);
-        }
-        clear($("#app")).append(h("div", { class: "card pad" }, h("h2", {}, "Done"),
-          h("p", {}, "The deck is joining your Wi-Fi. Reconnect your phone/computer to your normal network and open http://pocketdeck.local (or the IP shown on the device's Settings page)."),
-          h("p", { class: "hint" }, "The setup access point switches off once the deck is online.")));
-      } catch (e) { toast(e.message, "error"); }
-    }, "primary")));
+    finish));
+}
+
+// Follow the deck while it joins the network. It reports success or the reason
+// for a failure; its own screen shows the same, in case this page loses contact.
+async function waitForWifi(name) {
+  const status = h("p", {}, `The deck is joining ${name}. This takes up to half a minute.`);
+  clear($("#app")).append(h("div", { class: "wizard card pad" }, h("h2", {}, "Connecting\u2026"), status));
+  const until = Date.now() + 75000;
+  while (Date.now() < until) {
+    await sleep(1500);
+    let s;
+    try {
+      s = await api.get("/api/wifi/status");
+    } catch {
+      status.textContent = "Lost contact with the deck for a moment (normal while it changes Wi-Fi channel)\u2026";
+      continue;
+    }
+    if (s.connected && s.ip) {
+      const url = "http://" + s.ip;
+      clear($("#app")).append(h("div", { class: "wizard card pad" }, h("h2", {}, "Connected"),
+        h("p", {}, `The deck joined ${s.ssid}. Its address is `, h("strong", {}, url), "."),
+        h("p", {}, `Switch this phone or computer back to ${s.ssid}, then open that address (or http://pocketdeck.local) and sign in as admin with the password you set.`),
+        h("p", { class: "hint" }, "The deck's screen shows the same address. This setup network closes by itself in 2 minutes.")));
+      return;
+    }
+    if (s.error) {
+      const why = s.error.endsWith("?") ? s.error : s.error + ".";
+      return setupWizard(`The deck could not join ${s.error_ssid || name}: ${why} Check the name and password and try again.`);
+    }
+    status.textContent = `The deck is joining ${s.ssid || name}\u2026`;
+  }
+  clear($("#app")).append(h("div", { class: "wizard card pad" }, h("h2", {}, "No answer yet"),
+    h("p", {}, "This page lost contact with the deck. Look at the deck's screen: it shows whether it joined the network and its new address, or why it could not."),
+    h("p", { class: "hint" }, "If it could not join, reconnect to the setup network and open http://192.168.4.1 again.")));
 }
 
 boot();

@@ -301,7 +301,8 @@ void App::netLoop() {
   for (;;) {
     esp_task_wdt_reset();
     uint32_t now = millis();
-    if (setupApRequest_.exchange(false)) wifi_.startSetupAp();
+    if (setupApRequest_.exchange(false)) wifi_.startSetupAp(true);
+    if (setupApStopRequest_.exchange(false)) wifi_.stopSetupAp();
     bool ps = wifiPowerSave_.load();
     if (ps != lastPs) {
       wifi_.setPowerSave(ps);
@@ -470,21 +471,7 @@ void App::loop() {
   }
   if (ui_.gestureActive()) power_.activity(now);
 
-  // Setup access point screen
-  if (wifi_.setupApActive() && !setupShown_) {
-    SetupInfo si;
-    si.ssid = wifi_.apSsid();
-    si.password = wifi_.apPassword();
-    si.url = "http://" + wifi_.apIp();
-    si.qr = "WIFI:T:WPA;S:" + si.ssid + ";P:" + si.password + ";;";
-    si.message = secrets_.wifi().empty() ? "No Wi-Fi configured yet." : "Could not join a saved network.";
-    ui_.showSetup(si);
-    setupShown_ = true;
-    power_.activity(now);
-  } else if (!wifi_.setupApActive() && setupShown_) {
-    ui_.hideSetup();
-    setupShown_ = false;
-  }
+  updateSetupScreen(now);
 
   if (g_ntpSynced.exchange(false)) {
     // Keep the RTC (UTC) in step with NTP so the clock survives offline events.
@@ -947,6 +934,64 @@ void App::factoryReset() {
   cfgStore_.factoryReset();
   secrets_.factoryReset();
   requestReboot(1000);
+}
+
+// Setup access point screen: shows how to join the setup network and, live,
+// what the deck is doing with the network the user saved there.
+void App::updateSetupScreen(uint32_t now) {
+  if (ui_.takeSetupDismiss()) setupApStopRequest_ = true;
+  if (!wifi_.setupApActive()) {
+    if (setupShown_) {
+      ui_.hideSetup();
+      setupShown_ = false;
+      std::string ip = wifi_.ip();
+      if (!ip.empty()) ui_.showToast("Wi-Fi: " + ip, palette::kGood);
+    }
+    return;
+  }
+  if (setupShown_ && (int32_t)(now - setupCheckAt_) < 0) return;
+  setupCheckAt_ = now + 500;
+
+  SetupInfo si;
+  si.ssid = wifi_.apSsid();
+  si.password = wifi_.apPassword();
+  si.url = "http://" + wifi_.apIp();
+  si.qr = "WIFI:T:WPA;S:" + si.ssid + ";P:" + si.password + ";;";
+  bool online = wifi_.state() == WifiManager::State::Connected;
+  std::string ip = online ? wifi_.ip() : std::string();
+  if (online && !ip.empty()) {
+    si.dismissible = true;
+    si.netSsid = wifi_.ssid();
+    si.netUrl = "http://" + ip;
+    auto cfg = configShared();
+    if (cfg && cfg->settings.mdns) si.netAltUrl = "http://" + cfg->settings.hostname + ".local";
+    if (wifi_.setupApManual()) {
+      si.message = "Online at " + si.netUrl + " (" + si.netSsid + "). Tap to close the setup network.";
+    } else {
+      si.connected = true;
+      si.message = "Switch your phone back to " + si.netSsid +
+                   " and open the address. Tap to close; this setup network closes by itself in 2 minutes.";
+    }
+  } else if (wifi_.savedCount() == 0) {
+    si.message = "No Wi-Fi configured yet.";
+  } else if (wifi_.failReason() != 0) {
+    si.warn = true;
+    std::string why = WifiManager::reasonText(wifi_.failReason());
+    si.message = "Can't join " + wifi_.failSsid() + ": " + why + (why.back() == '?' ? " " : ". ") +
+                 "Still retrying. You can correct it at the address above.";
+  } else {
+    std::string target = wifi_.ssid();
+    si.message = target.empty() ? std::string("Connecting\xE2\x80\xA6") : "Connecting to " + target + "\xE2\x80\xA6";
+  }
+  if (wifi_.setupApManual()) si.dismissible = true;  // the user opened it, so they may close it
+
+  if (!setupShown_ || !(si == shownSetup_)) {
+    bool changed = setupShown_ && (si.connected != shownSetup_.connected || si.warn != shownSetup_.warn);
+    ui_.showSetup(si);
+    shownSetup_ = si;
+    if (!setupShown_ || changed) power_.activity(now);  // wake the screen for news
+    setupShown_ = true;
+  }
 }
 
 void App::secretsChanged() {

@@ -8,6 +8,7 @@
 | DEMO badge always shown | Demo mode is on: Device tab → Demo mode off (or Settings page → Demo toggle). In demo mode nothing is sent to real systems. |
 | SAFE badge | The deck crashed three times in a row and booted the embedded default configuration. Check `/api/logs`, fix the configuration (Backup → restore previous), reboot. |
 | Setup AP keeps appearing | No saved network reachable for ~6 attempts. Check SSID/password (2.4 GHz only — the ESP32 has no 5 GHz). |
+| Setup screen says *Can't join …* | The reason follows: *wrong password?* (re-enter it; check capital letters), *network not found* (5 GHz-only network, out of range or misspelt name: use *Scan*), *security mode not supported* (WPA3-only or WEP network: enable WPA2/WPA3 mixed mode on the router). Rejoin the setup network and open `http://192.168.4.1` to correct it. |
 | `pocketdeck.local` not found | Some Windows/Android setups lack mDNS; use the IP shown on the Settings page (Network tile) or your router. |
 | Browser asks for a password repeatedly | Username is `admin`. Lost password: on the deck hold Settings → *Wi-Fi setup*, join the AP and set a new admin password in Security. |
 | `423 locked` | `web.access` is `on_demand`: on the deck long-press the *System* tile on the Settings page (unlocks for 10 min). |

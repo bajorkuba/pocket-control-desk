@@ -2,6 +2,7 @@
 
 #include <ESPmDNS.h>
 #include <WiFi.h>
+#include <esp_mac.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
 
@@ -13,6 +14,9 @@ namespace pcd {
 
 namespace {
 constexpr uint32_t kConnectTimeoutMs = 15000;
+constexpr uint32_t kAutoApLingerMs = 120000;    // auto setup AP: stays this long after joining a network
+constexpr uint32_t kManualApMaxMs = 600000;     // manual setup AP: closes after this while online
+constexpr uint32_t kReloadDelayMs = 1500;       // lets the web reply leave before the radio starts scanning
 struct Lock {
   SemaphoreHandle_t m;
   explicit Lock(SemaphoreHandle_t mu) : m(mu) { xSemaphoreTake(m, portMAX_DELAY); }
@@ -48,12 +52,28 @@ void WifiManager::begin(SecretStore* secrets, const std::string& hostname, bool 
   WiFi.setAutoReconnect(false);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(hostname_.c_str());
-  uint8_t mac[6];
-  WiFi.macAddress(mac);
+  // Factory MAC from eFuse: WiFi.macAddress() returns nothing until the
+  // driver has created its interface, which gave every deck "PocketDeck-0000".
+  uint8_t mac[6] = {0};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
   char ssid[32];
   snprintf(ssid, sizeof(ssid), "PocketDeck-%02X%02X", mac[4], mac[5]);
-  apSsid_ = ssid;
+  {
+    Lock l(mu_);
+    apSsid_ = ssid;
+  }
+  // Remember why the station link failed, for the setup screen. Runs on the
+  // Arduino event task, hence atomics only.
+  WiFi.onEvent(
+      [this](arduino_event_id_t, arduino_event_info_t info) {
+        int reason = info.wifi_sta_disconnected.reason;
+        if (reason == WIFI_REASON_ASSOC_LEAVE) return;  // our own disconnect()
+        lastDiscReason_ = reason;
+        ++discSeq_;
+      },
+      ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   nets_ = secrets_->wifi();
+  netCount_ = nets_.size();
   state_ = nets_.empty() ? State::NoNetworks : State::Idle;
   PCD_LOGI("wifi", "%u saved network(s)", (unsigned)nets_.size());
 }
@@ -76,23 +96,73 @@ std::string WifiManager::ip() const {
   return curIp_;
 }
 
-void WifiManager::startSetupAp() {
-  if (setupAp_) return;
-  apPass_ = randomPassword();
+std::string WifiManager::apSsid() const {
+  Lock l(mu_);
+  return apSsid_;
+}
+
+std::string WifiManager::apPassword() const {
+  Lock l(mu_);
+  return apPass_;
+}
+
+std::string WifiManager::failSsid() const {
+  Lock l(mu_);
+  return failSsid_;
+}
+
+const char* WifiManager::reasonText(int reason) {
+  switch (reason) {
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_MIC_FAILURE:
+      return "wrong password?";
+    case WIFI_REASON_NO_AP_FOUND:
+    case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
+      return "network not found (the deck needs 2.4 GHz Wi-Fi)";
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+      return "the network's security mode is not supported";
+    case kNoAnswer:
+      return "no answer from the network";
+    default:
+      return "connection failed";
+  }
+}
+
+void WifiManager::startSetupAp(bool manual) {
+  if (setupAp_) {
+    if (manual) apManual_ = true;  // re-requested by the user: keep it open
+    apSince_ = millis();
+    return;
+  }
+  std::string ssid, pass = randomPassword();
+  {
+    Lock l(mu_);
+    apPass_ = pass;
+    ssid = apSsid_;
+  }
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
-  bool ok = WiFi.softAP(apSsid_.c_str(), apPass_.c_str(), 6, 0, 2);
+  bool ok = WiFi.softAP(ssid.c_str(), pass.c_str(), 6, 0, 2);
+  apManual_ = manual;
+  apSince_ = millis();
   setupAp_ = ok;
-  PCD_LOGW("wifi", "setup access point %s: %s", apSsid_.c_str(), ok ? "started" : "FAILED");
+  PCD_LOGW("wifi", "setup access point %s (%s): %s", ssid.c_str(), manual ? "manual" : "auto", ok ? "started" : "FAILED");
   if (nets_.empty()) state_ = State::SetupAp;
 }
 
 void WifiManager::stopSetupAp() {
   if (!setupAp_) return;
-  WiFi.softAPdisconnect(true);
+  WiFi.softAPdisconnect(true);  // switches the AP off; the station link stays up
   WiFi.mode(WIFI_STA);
   setupAp_ = false;
-  apPass_.clear();
+  apManual_ = false;
+  {
+    Lock l(mu_);
+    apPass_.clear();
+  }
   PCD_LOGI("wifi", "setup access point stopped");
   if (state_ == State::SetupAp) state_ = State::Idle;
 }
@@ -133,6 +203,7 @@ void WifiManager::connectTo(size_t idx, uint32_t now) {
     WiFi.config(IPAddress((uint32_t)0), IPAddress((uint32_t)0), IPAddress((uint32_t)0));
   }
   PCD_LOGI("wifi", "connecting to '%s'", n.ssid.c_str());
+  attemptSeq_ = discSeq_.load();
   WiFi.begin(n.ssid.c_str(), n.pass.empty() ? nullptr : n.pass.c_str());
   state_ = State::Connecting;
   stateSince_ = now;
@@ -145,6 +216,7 @@ void WifiManager::onConnected(uint32_t now) {
   staUp_ = true;
   stateSince_ = now;
   backoff_.reset();
+  failReason_ = 0;
   WiFi.setSleep(powerSave_ ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
   {
     Lock l(mu_);
@@ -167,11 +239,18 @@ void WifiManager::loop(uint32_t now) {
   if (reload_) {
     reload_ = false;
     nets_ = secrets_->wifi();
+    netCount_ = nets_.size();
     WiFi.disconnect(false, false);
     staUp_ = false;
+    failReason_ = 0;
+    {
+      Lock l(mu_);
+      failSsid_.clear();
+      curIp_.clear();
+    }
     state_ = nets_.empty() ? State::NoNetworks : State::Idle;
     backoff_.reset();
-    nextAttempt_ = now;
+    nextAttempt_ = now + (setupAp_ ? kReloadDelayMs : 0);
   }
   switch (state_.load()) {
     case State::NoNetworks:
@@ -208,6 +287,14 @@ void WifiManager::loop(uint32_t now) {
       if (WiFi.status() == WL_CONNECTED) {
         onConnected(now);
       } else if (now - stateSince_ > kConnectTimeoutMs) {
+        int reason = discSeq_.load() != attemptSeq_ ? lastDiscReason_.load() : kNoAnswer;
+        PCD_LOGW("wifi", "could not join '%s': %s (reason %d)", nets_[order_[orderPos_ - 1]].ssid.c_str(),
+                 reasonText(reason), reason);
+        {
+          Lock l(mu_);
+          failSsid_ = nets_[order_[orderPos_ - 1]].ssid;
+        }
+        failReason_ = reason;
         WiFi.disconnect(false, false);
         if (orderPos_ < order_.size()) {
           connectTo(order_[orderPos_++], now);
@@ -242,6 +329,15 @@ void WifiManager::loop(uint32_t now) {
       break;
   }
   if (setupAp_ && state_ != State::Connected) staUp_ = WiFi.status() == WL_CONNECTED;
+
+  // Close the setup access point once it is no longer needed. An automatic one
+  // lingers after the deck has joined a network so the phone can still read the
+  // result; one the user opened stays for recovery, but not indefinitely.
+  if (setupAp_ && state_ == State::Connected) {
+    uint32_t onlineFor = now - stateSince_;
+    if (!apManual_ ? onlineFor > kAutoApLingerMs : (now - apSince_ > kManualApMaxMs && onlineFor > kAutoApLingerMs))
+      stopSetupAp();
+  }
 }
 
 }  // namespace pcd

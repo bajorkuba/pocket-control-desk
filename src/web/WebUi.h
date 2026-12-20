@@ -41,6 +41,7 @@ class WebUi {
   void hWifiGet();
   void hWifiPut();
   void hWifiScan();
+  void hWifiStatus();
   void hEntities();
   void hStates();
   void hActionTest();

@@ -110,7 +110,10 @@ void Ui::handleButtons(uint32_t now, bool swallow, bool& input) {
   if (!(aC || bC || cC || aH || bH || cH)) return;
   input = true;
   if (swallow) return;  // first press only wakes the screen
-  if (setupActive_) return;
+  if (setupActive_) {
+    if (setup_.dismissible && (aC || bC || cC)) setupDismiss_ = true;
+    return;
+  }
   if (locked_) {
     if (bH) {
       setLocked(false);
@@ -178,7 +181,13 @@ void Ui::handleTouch(uint32_t now, bool swallow, bool& input) {
 }
 
 void Ui::onGesture(const GestureOut& g, uint32_t now) {
-  if (setupActive_) return;
+  if (setupActive_) {
+    if (setup_.dismissible && g.ev == GestureEvent::Tap) {
+      setupDismiss_ = true;
+      host_->feedback(Pattern::Tap);
+    }
+    return;
+  }
   if (locked_) {
     if (g.ev == GestureEvent::Tap && now - lastLockedToast_ > 1500) {
       lastLockedToast_ = now;
@@ -1089,6 +1098,21 @@ void Ui::renderOverlay(uint32_t now) {
       break;
     }
     case Overlay::Setup: {
+      // Status line across the full width under both columns: up to 3 lines.
+      const Rect msg(c.x + 12, c.y + 172, c.w - 24, 42);
+      if (setup_.connected) {
+        g.text("Wi-Fi connected", c.x + 12, c.y + 12, Font::L, kGood, align::kTL);
+        g.text("Network", c.x + 12, c.y + 44, Font::S, kTextDim, align::kTL);
+        g.textFit(setup_.netSsid, c.x + 12, c.y + 60, 170, Font::M, kText, align::kTL);
+        g.text("Configurator", c.x + 12, c.y + 84, Font::S, kTextDim, align::kTL);
+        g.textFit(setup_.netUrl, c.x + 12, c.y + 100, 170, Font::M, kAccent, align::kTL);
+        if (!setup_.netAltUrl.empty()) g.textFit(setup_.netAltUrl, c.x + 12, c.y + 122, 170, Font::S, kAccent, align::kTL);
+        g.fillRound(Rect(192, c.y + 30, 120, 120), 8, Rgb(0xFFFFFF));
+        g.canvas().qrcode(setup_.netUrl.c_str(), 198, c.y + 36, 108, 6);
+        g.text("scan to open", 252, c.y + 156, Font::XS, kTextDim, align::kTC);
+        g.wrap(setup_.message, msg, Font::XS, kTextDim, 3, 0, 0);
+        break;
+      }
       g.text("Wi-Fi setup", c.x + 12, c.y + 12, Font::L, kText, align::kTL);
       g.text("1. Join this network:", c.x + 12, c.y + 44, Font::S, kTextDim, align::kTL);
       g.textFit(setup_.ssid, c.x + 12, c.y + 60, 170, Font::M, kText, align::kTL);
@@ -1096,7 +1120,7 @@ void Ui::renderOverlay(uint32_t now) {
       g.text(setup_.password, c.x + 12, c.y + 100, Font::M, kText, align::kTL);
       g.text("2. Open", c.x + 12, c.y + 126, Font::S, kTextDim, align::kTL);
       g.textFit(setup_.url, c.x + 12, c.y + 142, 170, Font::M, kAccent, align::kTL);
-      if (!setup_.message.empty()) g.wrap(setup_.message, Rect(c.x + 12, c.y + 166, 180, 40), Font::XS, kWarn, 2, 0, 0);
+      if (!setup_.message.empty()) g.wrap(setup_.message, msg, Font::XS, setup_.warn ? kWarn : kTextDim, 3, 0, 0);
       if (!setup_.qr.empty()) {
         g.fillRound(Rect(192, c.y + 30, 120, 120), 8, Rgb(0xFFFFFF));
         g.canvas().qrcode(setup_.qr.c_str(), 198, c.y + 36, 108, 6);

@@ -125,6 +125,7 @@ void WebUi::routes() {
     d["firmware"] = PCD_FW_VERSION;
     d["setup"] = app_->wifi().setupApActive();
     d["needs_password"] = !app_->secrets().get("admin_password", pw);
+    d["wifi_ok"] = app_->wifi().state() == WifiManager::State::Connected;
     d["demo"] = app_->demoActive();
     std::string s;
     serializeJson(d, s);
@@ -142,6 +143,7 @@ void WebUi::routes() {
   server_.on("/api/wifi", HTTP_GET, [this]() { hWifiGet(); });
   server_.on("/api/wifi", HTTP_PUT, [this]() { hWifiPut(); });
   server_.on("/api/wifi/scan", HTTP_GET, [this]() { hWifiScan(); });
+  server_.on("/api/wifi/status", HTTP_GET, [this]() { hWifiStatus(); });
   server_.on("/api/ha/entities", HTTP_GET, [this]() { hEntities(); });
   server_.on("/api/states", HTTP_GET, [this]() { hStates(); });
   server_.on("/api/action/test", HTTP_POST, [this]() { hActionTest(); });
@@ -360,6 +362,28 @@ void WebUi::hWifiScan() {
     o["secure"] = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
   }
   WiFi.scanDelete();
+  std::string s;
+  serializeJson(d, s);
+  sendJson(200, s);
+}
+
+// What the deck is doing with the saved networks; polled by the setup wizard.
+void WebUi::hWifiStatus() {
+  if (!guard(false)) return;
+  WifiManager& w = app_->wifi();
+  JsonDocument d;
+  bool online = w.state() == WifiManager::State::Connected;
+  d["state"] = w.stateName();
+  d["connected"] = online;
+  d["ssid"] = w.ssid();
+  if (online) d["ip"] = w.ip();
+  d["saved"] = (unsigned)w.savedCount();
+  if (w.failReason() != 0) {
+    d["error"] = WifiManager::reasonText(w.failReason());
+    d["error_ssid"] = w.failSsid();
+    d["reason"] = w.failReason();
+  }
+  d["setup_ap"] = w.setupApActive();
   std::string s;
   serializeJson(d, s);
   sendJson(200, s);

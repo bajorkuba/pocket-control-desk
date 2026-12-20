@@ -31,6 +31,11 @@ class Ui {
   void showToast(const std::string& msg, const Rgb& color, uint32_t ms = 2200);
   void showSetup(const SetupInfo& info);
   void hideSetup();
+  bool takeSetupDismiss() {  // the user tapped a dismissible setup screen
+    bool d = setupDismiss_;
+    setupDismiss_ = false;
+    return d;
+  }
   void setLocked(bool locked);
   bool locked() const { return locked_; }
   bool navigate(const std::string& to);
@@ -112,7 +117,7 @@ class Ui {
   Page sheet_;
   std::string sheetTitle_;
   SetupInfo setup_;
-  bool setupActive_ = false;
+  bool setupActive_ = false, setupDismiss_ = false;
 
   // rendering
   bool needFull_ = true, overlayDirty_ = true;

@@ -178,8 +178,11 @@ class App : public UiHost {
   std::string hostname_, deviceId_;
   std::atomic<uint32_t> rebootAt_{0};
   std::atomic<uint32_t> webUnlockedUntil_{0};
-  std::atomic<bool> setupApRequest_{false};
+  std::atomic<bool> setupApRequest_{false}, setupApStopRequest_{false};
   bool setupShown_ = false;
+  SetupInfo shownSetup_;
+  uint32_t setupCheckAt_ = 0;
+  void updateSetupScreen(uint32_t now);
   uint32_t bootMs_ = 0;
   bool stableMarked_ = false;
   bool haWasReady_ = false;

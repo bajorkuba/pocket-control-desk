@@ -23,17 +23,28 @@ class WifiManager {
   void loop(uint32_t nowMs);
   void setPowerSave(bool on);
   void reload();          // saved networks changed: reconnect with the new list
-  void startSetupAp();
+  // manual = opened by the user from the Settings page (stays open up to 10 min
+  // while the deck is online); otherwise it was opened because no saved network
+  // works, and it closes by itself 2 min after the deck has joined a network.
+  void startSetupAp(bool manual = false);
   void stopSetupAp();
 
   State state() const { return state_.load(); }
   bool connected() const { return state_.load() == State::Connected || (setupAp_.load() && staUp_.load()); }
   bool setupApActive() const { return setupAp_.load(); }
+  bool setupApManual() const { return apManual_.load(); }
+  size_t savedCount() const { return netCount_.load(); }
+  // Why the last connection attempt failed: an ESP-IDF disconnect reason,
+  // kNoAnswer, or 0 while nothing has failed since the networks were saved.
+  int failReason() const { return failReason_.load(); }
+  std::string failSsid() const;
+  static const char* reasonText(int reason);  // short, user-facing
+  static constexpr int kNoAnswer = -1;
   int rssi() const { return rssi_.load(); }
   std::string ssid() const;
   std::string ip() const;
-  std::string apSsid() const { return apSsid_; }
-  std::string apPassword() const { return apPass_; }
+  std::string apSsid() const;
+  std::string apPassword() const;
   std::string apIp() const { return "192.168.4.1"; }
   uint32_t disconnectCount() const { return disconnects_.load(); }
   const char* stateName() const;
@@ -53,11 +64,16 @@ class WifiManager {
   std::atomic<bool> setupAp_{false}, staUp_{false};
   std::atomic<int> rssi_{-100};
   std::atomic<uint32_t> disconnects_{0};
+  std::atomic<bool> apManual_{false};
+  std::atomic<size_t> netCount_{0};
+  std::atomic<int> failReason_{0}, lastDiscReason_{0};
+  std::atomic<uint32_t> discSeq_{0};  // disconnect events (except our own "leave")
+  uint32_t attemptSeq_ = 0, apSince_ = 0;
   uint32_t stateSince_ = 0, nextAttempt_ = 0, lastRssi_ = 0;
   Backoff backoff_{1000, 60000};
   std::string apSsid_, apPass_;
   mutable SemaphoreHandle_t mu_ = xSemaphoreCreateMutex();  // created at construction (before any task uses it)
-  std::string curSsid_, curIp_;
+  std::string curSsid_, curIp_, failSsid_;
   bool reload_ = false;
 };
 

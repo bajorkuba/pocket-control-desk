@@ -52,8 +52,17 @@ struct SatKeyView {
 };
 
 struct SetupInfo {
-  std::string ssid, password, url, qr;
-  std::string message;
+  std::string ssid, password, url, qr;  // how to join the setup network
+  std::string message;                  // live status line
+  bool warn = false;                    // message is a problem
+  bool connected = false;               // success view: the deck joined netSsid
+  bool dismissible = false;             // a tap or button press closes the setup network
+  std::string netSsid, netUrl, netAltUrl;
+  bool operator==(const SetupInfo& o) const {
+    return ssid == o.ssid && password == o.password && url == o.url && qr == o.qr && message == o.message &&
+           warn == o.warn && connected == o.connected && dismissible == o.dismissible && netSsid == o.netSsid &&
+           netUrl == o.netUrl && netAltUrl == o.netAltUrl;
+  }
 };
 
 // Implemented by the application (App); used by the UI task only.

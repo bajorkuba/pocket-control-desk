@@ -64,13 +64,19 @@ pio device monitor -e core2                # serial log at 115200 baud (Ctrl+C t
    WPA2 password, the URL and a QR code (scan it with a phone to join).
 3. Open `http://192.168.4.1`. The wizard asks for:
    * an **admin password** (8+ characters; user name `admin`) — protects the configurator,
-   * your **Wi-Fi network** (scan or type),
+   * your **Wi-Fi network** (use *Scan*: names are case-sensitive, and only 2.4 GHz networks work),
    * optionally your Home Assistant URL.
-4. The deck joins your Wi-Fi; the setup AP switches off. Reconnect your computer to your normal network and
-   open **`http://pocketdeck.local`** (or the IP shown on the Settings page → Network tile).
+4. The deck joins your Wi-Fi. Both the wizard and the deck's screen follow it: *Connecting…*, then either
+   **Wi-Fi connected** with the deck's new address and a QR code for it, or the reason it could not join
+   (wrong password, network not found / 5 GHz only, unsupported security). On failure the wizard opens
+   again so you can correct the name or password; the deck keeps retrying in the meantime.
+5. Reconnect your phone or computer to your normal network and open the address shown (or
+   **`http://pocketdeck.local`**). Tap the deck's screen to close the setup network, or it closes by itself
+   2 minutes after the deck has joined your Wi-Fi.
 
 Add more networks (home + event Wi-Fi, static IPs) later in *Wi-Fi*. The deck picks the strongest known
-network and reconnects with exponential backoff. To re-open the setup AP: Settings page → hold *Wi-Fi setup*.
+network and reconnects with exponential backoff. To re-open the setup AP: Settings page → hold *Wi-Fi setup*;
+tap the setup screen to close it again (while the deck is online it also closes by itself after 10 minutes).
 
 ## 5. Connect your systems
 
