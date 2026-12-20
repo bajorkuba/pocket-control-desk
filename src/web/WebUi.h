@@ -27,6 +27,7 @@ class WebUi {
   void routes();
   bool guard(bool mutating);
   bool fromSetupNetwork();
+  uint32_t lastAuthLog_ = 0;
   void sendJson(int code, const std::string& body);
   void sendError(int code, const std::string& msg);
   bool serveStatic(const std::string& path);

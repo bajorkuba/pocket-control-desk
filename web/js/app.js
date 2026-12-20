@@ -62,6 +62,10 @@ async function boot() {
     state.ping = ping;
     // Setup network: run the wizard until the deck has a password and is online.
     if (ping.setup && (ping.needs_password || !ping.wifi_ok)) return setupWizard();
+    // Shown behind the browser's own login window, which does not say what to type.
+    clear($("#app")).append(h("div", { class: "wizard card pad" }, h("h2", {}, "Sign in"),
+      h("p", {}, "User name: ", h("strong", {}, "admin")),
+      h("p", {}, "Password: the admin password you chose during setup (not the Wi-Fi password and not the password of the PocketDeck setup network).")));
     try {
       state.cfg = await api.config();
     } catch (e) {
@@ -80,8 +84,12 @@ async function boot() {
 }
 
 function fatal(e) {
-  clear($("#app")).append(h("div", { class: "card pad" }, h("h2", {}, "Cannot reach the device API"), h("p", {}, e.message),
+  clear($("#app")).append(h("div", { class: "card pad" }, h("h2", {}, e.status === 401 ? "Not signed in" : "Cannot reach the device API"), h("p", {}, e.message),
     e.status === 403 ? h("p", {}, "Set an admin password via the device's setup access point first (Settings › Wi-Fi setup).") : null,
+    e.status === 401 ? [
+      h("p", {}, "Sign-in was cancelled or the password was wrong. User name: admin; password: the admin password from setup."),
+      h("p", { class: "hint" }, "Forgot it? On the deck open the Settings page and hold Wi-Fi setup, join the PocketDeck network shown on the screen, open http://192.168.4.1 and set a new password under Security."),
+      btn("Try again", () => location.reload(), "primary")] : null,
     e.status === 423 ? h("p", {}, "The web configurator is locked. Unlock it on the device: long-press the System tile on the Settings page.") : null));
 }
 

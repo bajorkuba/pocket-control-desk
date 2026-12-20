@@ -16,7 +16,17 @@
 namespace pcd {
 
 namespace {
-const char* kRealm = "Pocket Control Deck";
+// Shown by browsers that display the realm (Firefox, some Safari versions).
+const char* kRealm = "Pocket Control Deck (user name: admin)";
+
+// The user name in a Digest Authorization header ("" when absent).
+std::string digestUser(const String& auth) {
+  int k = auth.indexOf("username=\"");
+  if (!auth.startsWith("Digest") || k < 0) return "";
+  int start = k + 10, end = auth.indexOf('"', start);
+  if (end < 0 || end - start > 64) return "";
+  return auth.substring(start, end).c_str();
+}
 const char* kHeaders[] = {"X-PCD-CSRF", "X-MD5", "If-None-Match"};
 }  // namespace
 
@@ -53,7 +63,18 @@ bool WebUi::guard(bool mutating) {
     sendError(403, "No admin password set. Connect to the device's setup access point (Settings > Wi-Fi setup).");
     return false;
   } else {
-    if (!server_.authenticate("admin", pw.c_str())) {
+    // The password is the secret; the user name is documented as "admin" but any
+    // name is accepted, so a browser that remembered another name cannot loop
+    // on the login prompt. Digest hashes the name the client sent, so use it.
+    String auth = server_.header("Authorization");
+    std::string user = digestUser(auth);
+    if (!server_.authenticate(user.empty() ? "admin" : user.c_str(), pw.c_str())) {
+      uint32_t now = millis();
+      if (auth.length() && now - lastAuthLog_ > 10000) {
+        lastAuthLog_ = now;
+        PCD_LOGW("web", "login failed from %s (user name '%s'): wrong password", server_.client().remoteIP().toString().c_str(),
+                 user.c_str());
+      }
       server_.requestAuthentication(DIGEST_AUTH, kRealm, "authentication required");
       return false;
     }
