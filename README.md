@@ -55,6 +55,7 @@ OBS event remote — configured entirely from a browser, without recompiling.
 | [docs/CONFIGURATION_SCHEMA.md](docs/CONFIGURATION_SCHEMA.md) | JSON schema v1 reference with examples |
 | [docs/HOME_ASSISTANT_SETUP.md](docs/HOME_ASSISTANT_SETUP.md) | Tokens, entities, air quality, Roborock room mapping, lights |
 | [docs/COMPANION_SETUP.md](docs/COMPANION_SETUP.md) | Companion HTTP & Satellite, Stream Deck vs Companion, Resolume/TouchDesigner/OBS, gateway |
+| [docs/SENSORS.md](docs/SENSORS.md) | Port A units: hand height (Unit ToF4M) → OSC/particle visual for Resolume, NFC tags (Unit NFC) → actions and HA tag triggers |
 | [docs/TESTING.md](docs/TESTING.md) | Test suites, hardware bring-up checklist |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Planned work |

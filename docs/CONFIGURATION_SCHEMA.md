@@ -57,6 +57,26 @@ Credentials (stored separately via the configurator / `PUT /api/secrets`): `ha_t
 `mqtt_password`, `obs_password:<id>`, `gateway_token:<id>`, `admin_password`, `ota_password` and any custom
 name used as `${secret:name}`.
 
+## Sensors
+
+Optional Port A units; full description in [SENSORS.md](SENSORS.md).
+
+```json
+"sensors": {
+  "tof": { "enabled": true, "min_cm": 5, "max_cm": 120, "rate_hz": 30, "smoothing": 0.35, "timeout_ms": 400,
+           "invert": false, "websocket": true,
+           "outputs": [ { "osc": "resolume", "address": "/composition/layers/1/video/opacity",
+                          "min": 0, "max": 1, "when_absent": "zero", "presence_address": "/pcd/hand/present" } ] },
+  "nfc": { "enabled": true, "ha_tag_event": true, "repeat_ms": 2000,
+           "tags": [ { "uid": "04A2B3C4D5E680", "label": "Intro card", "action": { "type": "osc", "…": "…" } } ],
+           "unknown_action": { "type": "ha_event", "event": "pcd_unknown_tag" } }
+}
+```
+
+Limits: `min_cm` ≥ 0, `max_cm` ≤ 400, at least 5 cm apart; `rate_hz` 5–50; `smoothing` 0–0.95; `timeout_ms`
+50–5000; up to 4 outputs, each referencing an OSC target id; `when_absent` `zero` | `hold` | `max`; up to 64 tags
+with unique UIDs of 4, 7 or 10 bytes in hex (separators `:`, `-` and spaces are ignored); `repeat_ms` 300–60000.
+
 ## Profiles and pages
 
 ```jsonc
@@ -102,7 +122,8 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h` (grid cells), `label`, `sublabel
 ### Entities
 `light.office` (Home Assistant), `mqtt:<topic>`, `obs:scene|record|stream`, and device entities
 `local:battery`, `local:wifi`, `local:brightness`, `local:power_mode`, `local:haptics`, `local:sound`,
-`local:demo`, `local:system`.
+`local:demo`, `local:system`, and with Port A units `local:hand` (height in cm; attributes `value` 0..1,
+`present`) and `local:nfc` (last tag UID; attributes `label`, `known`, `type`).
 
 ### Thresholds and dynamic rules
 ```jsonc
@@ -132,6 +153,7 @@ Entities not yet synchronised count as visible so the layout does not jump while
 | `ha` | `service` (`domain.service`), `target` (`entity_id`, `area_id`, …), `data` |
 | `ha_script` | `script` (`script.x`), `variables` (passed to `script.turn_on`) |
 | `ha_scene` | `scene` (`scene.x`) |
+| `ha_event` | `event` (event type, e.g. `tag_scanned`), `data` (object). Needs an administrator token |
 | `companion` | `connection`, `page` (≥1), `row`, `column` (≥0), `mode`: `press` \| `press_release` \| `latch` |
 | `http` | `method`, `url` (absolute, or relative to `target`'s `base_url`), `target`, `headers`, `body` (string or JSON), `content_type` |
 | `osc` | `target`, `address` (`/…`), `args`: numbers (int/float), strings, booleans or `{"t":"i|f|s|T|F|N","v":…}` |

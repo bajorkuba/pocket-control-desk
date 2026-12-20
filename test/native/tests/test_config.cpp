@@ -49,7 +49,7 @@ TEST(config_default_is_valid) {
 
 TEST(config_examples_are_valid) {
   for (const char* f : {"examples/configs/default.json", "examples/configs/event-minimal.json",
-                        "examples/configs/home-minimal.json"}) {
+                        "examples/configs/home-minimal.json", "examples/configs/sensors-example.json"}) {
     std::string json = pcdtest::readFile(f);
     if (json.empty()) continue;  // optional examples
     Config c;

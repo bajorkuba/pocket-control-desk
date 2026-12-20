@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Control Deck · Hand particles</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  body.transparent { background: transparent; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 14px; bottom: 12px; font: 12px/1.4 -apple-system, "Segoe UI", sans-serif;
+         color: rgba(255,255,255,.6); pointer-events: none; white-space: pre; }
+  #hud.hidden { display: none; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; color: #fff; font: 16px sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="err"></div>
+<script type="module" src="js/particles.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Pocket Control Deck: NFC tags as Home Assistant tag triggers.
+# The deck fires `tag_scanned` with tag_id = the tag's UID (hex, upper case, no
+# separators) when `sensors.nfc.ha_tag_event` is on. Needs an administrator's
+# long-lived token on the deck (firing events is an admin-only WebSocket command).
+# Replace the tag IDs with yours (the deck shows "NFC: <UID>" when you scan one).
+
+automation:
+  - alias: "Deck NFC: movie scene"
+    triggers:
+      - trigger: tag
+        tag_id: 04A2B3C4D5E680
+    actions:
+      - action: scene.turn_on
+        target:
+          entity_id: scene.movie
+
+  - alias: "Deck NFC: start vacuum in the kitchen"
+    triggers:
+      - trigger: tag
+        tag_id: DEADBEEF
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.vacuum_clean_rooms
+        data:
+          variables:
+            rooms: kitchen
+
+  # Any tag: log it (handy while collecting UIDs).
+  - alias: "Deck NFC: log every tag"
+    triggers:
+      - trigger: event
+        event_type: tag_scanned
+    actions:
+      - action: logbook.log
+        data:
+          name: Pocket Control Deck
+          message: "Tag {{ trigger.event.data.tag_id }} {{ trigger.event.data.name }}"

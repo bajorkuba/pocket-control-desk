@@ -30,8 +30,9 @@ All platform packages and libraries are pinned (see `platformio.ini` and docs/AR
 also runs `tools/build_web.py`, which regenerates icons, the embedded default configuration and the
 gzipped web configurator (Python standard library only).
 
-Behind a firewall that blocks `registry.platformio.org`: everything is fetched from GitHub release URLs or
-git tags, so only `github.com` / `objects.githubusercontent.com` access is required.
+Downloads: the platform, toolchain and most libraries come from GitHub release URLs or git tags. The sensor
+libraries M5Utility, M5HAL and M5UnitUnified come from the PlatformIO registry at exact versions (M5Unit-NFC
+declares them as registry dependencies), so the first build also needs `registry.platformio.org`.
 
 ## 3. Flash over USB
 

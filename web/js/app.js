@@ -8,7 +8,7 @@ import { Editor, pickFile, btn, input } from "./editor.js";
 import { DEFAULT_CONFIG } from "./gen/default-config.js";
 import { registerUserIcon } from "./render.js";
 import * as R from "./rules.js";
-import { validateConfig } from "./schema.js";
+import { normalizeUid, validateConfig } from "./schema.js";
 import { DemoBackend, Simulator } from "./sim.js";
 
 const api = new Api();
@@ -101,7 +101,7 @@ function startPolling() {
 
 // ------------------------------------------------------------------ layout
 const TABS = [
-  ["pages", "Pages"], ["simulator", "Simulator"], ["device", "Device"], ["backends", "Backends"], ["wifi", "Wi-Fi"],
+  ["pages", "Pages"], ["simulator", "Simulator"], ["device", "Device"], ["backends", "Backends"], ["sensors", "Sensors"], ["wifi", "Wi-Fi"],
   ["security", "Security"], ["backup", "Backup"], ["firmware", "Firmware"], ["logs", "Logs"],
 ];
 
@@ -138,6 +138,7 @@ function render() {
     case "simulator": return simulatorPanel(panel);
     case "device": return devicePanel(panel);
     case "backends": return backendsPanel(panel);
+    case "sensors": return sensorsPanel(panel);
     case "wifi": return wifiPanel(panel);
     case "security": return securityPanel(panel);
     case "backup": return backupPanel(panel);
@@ -254,6 +255,72 @@ function listEditor(title, list, fields, make, extra) {
   });
   box.append(btn("Add", () => (list.push(make(list)), render())));
   return box;
+}
+
+// ------------------------------------------------------------------ Port A sensors
+function sensorsPanel(panel) {
+  const s = (state.cfg.sensors = state.cfg.sensors || {});
+  const tof = (s.tof = s.tof || {});
+  const nfc = (s.nfc = s.nfc || {});
+  tof.outputs = tof.outputs || [];
+  nfc.tags = nfc.tags || [];
+  const oscIds = (state.cfg.backends?.osc || []).map((o) => [o.id, o.id]);
+  const status = h("p", { class: "hint" }, state.mode === "device" ? "Reading sensor status…" : "Sensor status is shown when the configurator is opened from the deck.");
+  if (state.mode === "device") {
+    api.status().then((st) => {
+      const sn = st.sensors || {};
+      status.textContent = `ToF: ${sn.tof || "?"} · NFC: ${sn.nfc || "?"} · stream clients: ${sn.stream_clients ?? 0}`;
+    }).catch(() => (status.textContent = "Sensor status unavailable"));
+  }
+  const lastTag = h("span", { class: "muted" });
+  const useLast = btn("Add the last scanned tag", async () => {
+    try {
+      const st = (await api.states(["local:nfc"]))?.["local:nfc"];
+      const uid = normalizeUid(st?.state);
+      if (!uid) return toast("No tag scanned yet: hold a tag to the reader first", "error");
+      if (nfc.tags.some((t) => normalizeUid(t.uid) === uid)) return toast(`${uid} is already in the list`, "error");
+      nfc.tags.push({ uid, label: "" });
+      render();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  });
+  const outputs = card("Hand value outputs (OSC stream)",
+    h("p", { class: "hint" }, "Sent continuously (rate above) as a float between min and max. Add Resolume or TouchDesigner under Backends > OSC targets first."),
+    ...tof.outputs.map((o, i) => h("div", { class: "card inner" },
+      bind(o, "osc", "OSC target", "select", { options: [["(choose)", ""], ...oscIds] }),
+      bind(o, "address", "Address", "text", { hint: "e.g. /composition/layers/1/video/opacity" }),
+      h("div", { class: "row wrap" }, bind(o, "min", "Min", "number", { def: 0 }), bind(o, "max", "Max", "number", { def: 1 })),
+      bind(o, "when_absent", "Without a hand", "select", { options: [["send min (zero)", "zero"], ["keep last value (hold)", "hold"], ["send max", "max"]] }),
+      bind(o, "presence_address", "Presence address (optional)", "text", { hint: "receives 1 / 0 when a hand appears / leaves" }),
+      btn("Remove", () => (tof.outputs.splice(i, 1), render()), "danger small"))),
+    tof.outputs.length < 4 ? btn("Add output", () => (tof.outputs.push({ osc: oscIds[0]?.[0] || "", address: "/pcd/hand", min: 0, max: 1 }), render())) : null);
+  const tags = card("NFC tags",
+    h("p", { class: "hint" }, "Each tag runs its action once per touch. Tag IDs are the UID in hex (the reader shows it on the deck as \"NFC: <UID>\")."),
+    ...nfc.tags.map((t, i) => h("div", { class: "card inner" },
+      bind(t, "uid", "Tag UID"), bind(t, "label", "Label"),
+      h("div", { class: "field" }, h("span", { class: "field-label" }, "Action"), editor.actionEditor(t.action, (a) => ((t.action = a), updateHeader()))),
+      btn("Remove", () => (nfc.tags.splice(i, 1), render()), "danger small"))),
+    h("div", { class: "row" }, btn("Add tag", () => (nfc.tags.push({ uid: "", label: "" }), render())), state.mode === "device" ? useLast : null, lastTag));
+  panel.append(h("div", { class: "grid2" },
+    card("Status", status, h("p", { class: "hint" }, "Connect the units to Port A (red). For both at once use a Grove hub. Details: docs/SENSORS.md.")),
+    card("Hand height (Unit ToF4M)",
+      bind(tof, "enabled", "Enabled", "bool"),
+      h("div", { class: "row wrap" }, bind(tof, "min_cm", "Bottom, cm (value 0)", "number", { def: 0 }), bind(tof, "max_cm", "Top, cm (value 1)", "number", { def: 120 })),
+      bind(tof, "rate_hz", "Updates per second", "number", { def: 30, min: 5, max: 50 }),
+      bind(tof, "smoothing", "Smoothing (0 = raw, 0.9 = very smooth)", "number", { def: 0.35, step: 0.05 }),
+      bind(tof, "timeout_ms", "Hand gone after (ms)", "number", { def: 400 }),
+      bind(tof, "invert", "Invert (top = 0)", "bool"),
+      bind(tof, "websocket", "Stream for web visuals (ws://deck:81)", "bool", { def: true }),
+      h("p", { class: "hint" }, "Particle visual: ", h("a", { href: "particles.html", target: "_blank" }, "particles.html"), " (open it from the deck; ?demo=1 works without a sensor).")),
+    outputs,
+    card("NFC reader (Unit NFC)",
+      bind(nfc, "enabled", "Enabled", "bool"),
+      bind(nfc, "ha_tag_event", "Send tag_scanned to Home Assistant", "bool", { def: true, hint: "needs an admin token" }),
+      bind(nfc, "repeat_ms", "Same tag again after (ms away)", "number", { def: 2000 }),
+      h("div", { class: "field" }, h("span", { class: "field-label" }, "Action for unknown tags"),
+        editor.actionEditor(nfc.unknown_action, (a) => ((nfc.unknown_action = a), updateHeader())))),
+    tags));
 }
 
 function secretInput(name, label, hint) {

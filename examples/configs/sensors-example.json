@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "meta": { "name": "Hand particles + NFC", "description": "Unit ToF4M drives Resolume and the particle visual; Unit NFC tags start clips and fire Home Assistant tag events. Replace the IPs and tag UIDs." },
+  "device": { "name": "Particle Deck", "hostname": "pocketdeck", "timezone": "CET-1CEST,M3.5.0,M10.5.0/3" },
+  "power": { "mode": "event", "event": { "dim_after_s": 300, "off_after_s": 0, "wifi_power_save": false } },
+  "demo": { "enabled": false },
+  "backends": {
+    "home_assistant": { "enabled": true, "url": "http://homeassistant.local:8123" },
+    "osc": [ { "id": "resolume", "host": "192.168.1.50", "port": 7000 } ]
+  },
+  "sensors": {
+    "tof": {
+      "enabled": true, "min_cm": 5, "max_cm": 120, "rate_hz": 30, "smoothing": 0.35, "timeout_ms": 400, "websocket": true,
+      "outputs": [
+        { "osc": "resolume", "address": "/composition/layers/1/video/opacity", "min": 0, "max": 1, "when_absent": "zero",
+          "presence_address": "/pcd/hand/present" }
+      ]
+    },
+    "nfc": {
+      "enabled": true, "ha_tag_event": true, "repeat_ms": 2000,
+      "tags": [
+        { "uid": "04A2B3C4D5E680", "label": "Intro card",
+          "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clips/1/connect", "args": [1] } },
+        { "uid": "DEADBEEF", "label": "Lights",
+          "action": { "type": "ha", "service": "light.toggle", "target": { "entity_id": "light.living_room" } } }
+      ]
+    }
+  },
+  "active_profile": "show",
+  "profiles": [
+    {
+      "id": "show", "name": "SHOW", "accent": "#7C5CFF",
+      "pages": [
+        { "id": "hand", "title": "Hand", "icon": "gauge", "layout": "2x2",
+          "widgets": [
+            { "id": "height", "type": "gauge", "x": 0, "y": 0, "label": "Hand height", "icon": "gauge", "entity": "local:hand", "unit": "cm", "min": 0, "max": 120 },
+            { "id": "value", "type": "sensor", "x": 1, "y": 0, "label": "Value 0-1", "icon": "gauge", "entity": "local:hand", "attribute": "value", "decimals": 2 },
+            { "id": "tag", "type": "text", "x": 0, "y": 1, "label": "Last NFC tag", "icon": "info", "entity": "local:nfc", "sublabel": "{attr:label}" },
+            { "id": "intro", "type": "button", "x": 1, "y": 1, "label": "Intro clip", "icon": "play_circle", "color": "#3D8BFF",
+              "action": { "type": "osc", "target": "resolume", "address": "/composition/layers/1/clips/1/connect", "args": [1] } }
+          ] }
+      ]
+    }
+  ]
+}

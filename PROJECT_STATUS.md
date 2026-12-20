@@ -74,6 +74,16 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
 * Gateway tests: **9/9 pass**.
 * JSON Schema validates all example configs.
 
+## Port A sensors (2026-12-20)
+* ✅ compiled + host-tested: Unit ToF4M hand height (filter, OSC stream, WebSocket stream on :81,
+  `local:hand`), Unit NFC tags (per-tag/unknown actions through the action queue, HA `tag_scanned` via the
+  new `ha_event` action, `local:nfc`), `sensors` config + validation (firmware, browser, JSON schema),
+  configurator *Sensors* tab, `web/particles.html` (WebGL2, checked in headless Chromium),
+  docs/SENSORS.md, `examples/configs/sensors-example.json`, `examples/home-assistant/nfc_tags.yaml`.
+* ⏳ hardware: neither unit has been connected yet. First check: *Sensors* tab status and `[sensors]` log lines.
+* Libraries: Pololu VL53L1X 1.3.1 (git), M5Unit-NFC 0.2.0 (git) + M5UnitUnified 0.6.5, M5Utility 0.3.2,
+  M5HAL 0.1.4 (registry, exact versions). Port A uses Arduino `Wire` (I2C controller 0).
+
 ## Key files
 `platformio.ini`, `partitions/pcd_16MB.csv`, `lib/pcd_core/src/pcd/*`, `src/app/App.cpp`, `src/ui/{Gfx,Painter,Ui}.cpp`,
 `src/integrations/*.cpp`, `src/net/*.cpp`, `src/web/WebUi.cpp`, `src/ota/Ota.cpp`, `src/storage/*.cpp`,
@@ -104,6 +114,8 @@ Inter (variable, google/fonts main) · Node ≥ 20 for web tests · Python ≥ 3
 ## Exact next implementation step
 Re-flash the Wi-Fi setup fix and confirm the setup flow on the device (serial log `[wifi]` lines show the
 join result and reason). Then walk through docs/TESTING.md "Hardware bring-up checklist" items 1–5
-(display, touch, buttons, haptics, power).
+(display, touch, buttons, haptics, power). Then connect the Port A units (docs/SENSORS.md): ToF first
+(*Sensors* tab must show `ok`, `local:hand` must follow the hand), then NFC (scan a tag, *Add the last
+scanned tag*).
 Fix any orientation/touch-mapping issue in `src/hal/Hal.cpp` first, then record measured currents in
 docs/HARDWARE.md and update this file.
