@@ -695,11 +695,13 @@ void App::applyPower(uint32_t now) {
       if (power_.mode() == PowerMode::Home && !cpuSlow_) {
         setCpuFrequencyMhz(80);  // Wi-Fi keeps working at 80 MHz
         cpuSlow_ = true;
+        PCD_LOGI("power", "screen off: CPU 80 MHz");
       }
     } else {
       if (cpuSlow_) {
         setCpuFrequencyMhz(240);
         cpuSlow_ = false;
+        PCD_LOGI("power", "screen on: CPU 240 MHz");
       }
       if (screen_ == ScreenState::Off) {
         hal_.displaySleep(false);

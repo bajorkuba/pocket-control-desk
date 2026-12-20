@@ -65,6 +65,7 @@ class WifiManager {
   std::atomic<int> rssi_{-100};
   std::atomic<uint32_t> disconnects_{0};
   std::atomic<bool> apManual_{false};
+  std::string joinedSsid_;  // last network joined since boot (net task only)
   std::atomic<size_t> netCount_{0};
   std::atomic<int> failReason_{0}, lastDiscReason_{0};
   std::atomic<uint32_t> discSeq_{0};  // disconnect events (except our own "leave")

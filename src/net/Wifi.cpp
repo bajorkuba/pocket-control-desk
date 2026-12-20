@@ -215,6 +215,7 @@ void WifiManager::onConnected(uint32_t now) {
   state_ = State::Connected;
   staUp_ = true;
   stateSince_ = now;
+  joinedSsid_ = WiFi.SSID().c_str();
   backoff_.reset();
   failReason_ = 0;
   WiFi.setSleep(powerSave_ ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
@@ -288,8 +289,11 @@ void WifiManager::loop(uint32_t now) {
         onConnected(now);
       } else if (now - stateSince_ > kConnectTimeoutMs) {
         int reason = discSeq_.load() != attemptSeq_ ? lastDiscReason_.load() : kNoAnswer;
-        PCD_LOGW("wifi", "could not join '%s': %s (reason %d)", nets_[order_[orderPos_ - 1]].ssid.c_str(),
-                 reasonText(reason), reason);
+        const std::string& tried = nets_[order_[orderPos_ - 1]].ssid;
+        // An authentication failure on a network joined earlier is the router
+        // refusing for now (band steering, client limit), not a wrong password.
+        if (reason == WIFI_REASON_AUTH_FAIL && tried == joinedSsid_) reason = WIFI_REASON_CONNECTION_FAIL;
+        PCD_LOGW("wifi", "could not join '%s': %s (reason %d)", tried.c_str(), reasonText(reason), reason);
         {
           Lock l(mu_);
           failSsid_ = nets_[order_[orderPos_ - 1]].ssid;
@@ -312,7 +316,11 @@ void WifiManager::loop(uint32_t now) {
       if (WiFi.status() != WL_CONNECTED) {
         ++disconnects_;
         staUp_ = false;
-        PCD_LOGW("wifi", "connection lost");
+        {
+          int r = lastDiscReason_.load();
+          PCD_LOGW("wifi", "connection lost (reason %d: %s, rssi was %d)", r,
+                   WiFi.disconnectReasonName((wifi_err_reason_t)r), (int)rssi_.load());
+        }
         {
           Lock l(mu_);
           curIp_.clear();
