@@ -21,20 +21,33 @@ std::map<std::string, std::string> caCache;
 class StreamSource : public CharSource {
  public:
   StreamSource(WiFiClient* s, uint32_t timeoutMs) : s_(s), timeout_(timeoutMs) {}
+  // Reads in blocks: per-byte read() plus connected() (a socket call each)
+  // made a few hundred KB of Home Assistant states take minutes.
   int read() override {
+    if (pos_ < len_) return buf_[pos_++];
     uint32_t start = millis();
-    while (s_->connected() || s_->available()) {
-      int c = s_->read();
-      if (c >= 0) return c;
+    for (;;) {
+      int n = s_->available();
+      if (n > 0) {
+        int r = s_->read(buf_, n < (int)sizeof(buf_) ? n : (int)sizeof(buf_));
+        if (r > 0) {
+          len_ = r;
+          pos_ = 0;
+          return buf_[pos_++];
+        }
+      } else if (!s_->connected()) {
+        return -1;
+      }
       if (millis() - start > timeout_) return -1;
       delay(2);
     }
-    return -1;
   }
 
  private:
   WiFiClient* s_;
   uint32_t timeout_;
+  uint8_t buf_[1024];
+  int pos_ = 0, len_ = 0;
 };
 
 struct Prepared {

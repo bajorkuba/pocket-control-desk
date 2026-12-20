@@ -436,6 +436,33 @@ void WebUi::hEntities() {
     sendError(503, "Home Assistant is not connected: " + app_->ha().statusText());
     return;
   }
+  // One download of Home Assistant's states serves every keystroke of a search
+  // for 30 s; the answer is sent whole (with a length), never half-streamed.
+  std::string err;
+  if ((entCache_.empty() || millis() - entCacheAt_ > 30000) && !refreshEntityCache(err) && entCache_.empty()) {
+    sendError(502, "Could not read the entity list from Home Assistant: " + err);
+    return;
+  }
+  JsonDocument d;
+  JsonArray arr = d.to<JsonArray>();
+  size_t count = 0;
+  for (const auto& r : entCache_) {
+    if (!domain.empty() && entityDomain(r.e) != domain) continue;
+    if (!q.empty() && r.e.find(q) == std::string::npos && toLower(r.n).find(q) == std::string::npos) continue;
+    JsonObject o = arr.add<JsonObject>();
+    o["e"] = r.e;
+    o["n"] = r.n;
+    o["s"] = r.s;
+    if (!r.u.empty()) o["u"] = r.u;
+    if (!r.d.empty()) o["d"] = r.d;
+    if (++count >= 300) break;
+  }
+  std::string out;
+  serializeJson(d, out);
+  sendJson(200, out);
+}
+
+bool WebUi::refreshEntityCache(std::string& err) {
   HaClient::Settings s = app_->ha().settings();
   HttpRequest req;
   req.url = s.cfg.url + "/api/states";
@@ -443,15 +470,13 @@ void WebUi::hEntities() {
   req.caFile = s.cfg.caFile;
   req.insecure = s.cfg.insecureTls;
   req.timeoutMs = 10000;
-  server_.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server_.sendHeader("Cache-Control", "no-store");
-  server_.send(200, "application/json", "");
-  server_.sendContent("[");
+  uint32_t t0 = millis();
+  std::vector<EntityRow> rows;
+  size_t skipped = 0;
   int status = 0;
-  std::string err;
-  size_t count = 0;
-  httpStream(req, status, err, [&](CharSource& src) {
-    JsonArrayScanner scan(src, 8192);
+  bool ok = httpStream(req, status, err, [&](CharSource& src) {
+    // Large elements (forecasts, maps) are allowed: the text lives in PSRAM.
+    JsonArrayScanner scan(src, 65536);
     if (!scan.enter()) return;
     JsonDocument filter;
     filter["entity_id"] = true;
@@ -460,28 +485,30 @@ void WebUi::hEntities() {
     filter["attributes"]["unit_of_measurement"] = true;
     filter["attributes"]["device_class"] = true;
     std::string el;
-    while (scan.next(el) && count < 1500) {
+    while (scan.next(el) && rows.size() < 5000) {
       JsonDocument e;
       if (deserializeJson(e, el, DeserializationOption::Filter(filter))) continue;
-      std::string id = e["entity_id"] | "";
-      std::string name = e["attributes"]["friendly_name"] | "";
-      if (!domain.empty() && entityDomain(id) != domain) continue;
-      if (!q.empty() && id.find(q) == std::string::npos && toLower(name).find(q) == std::string::npos) continue;
-      JsonDocument o;
-      o["e"] = id;
-      o["n"] = name;
-      o["s"] = e["state"];
-      if (!e["attributes"]["unit_of_measurement"].isNull()) o["u"] = e["attributes"]["unit_of_measurement"];
-      if (!e["attributes"]["device_class"].isNull()) o["d"] = e["attributes"]["device_class"];
-      std::string line = count ? "," : "";
-      serializeJson(o, line);
-      server_.sendContent(line.c_str());
-      ++count;
+      EntityRow r;
+      r.e = e["entity_id"] | "";
+      if (r.e.empty()) continue;
+      r.n = e["attributes"]["friendly_name"] | "";
+      r.s = e["state"] | "";
+      r.u = e["attributes"]["unit_of_measurement"] | "";
+      r.d = e["attributes"]["device_class"] | "";
+      rows.push_back(std::move(r));
     }
+    skipped = scan.skipped();
   });
-  server_.sendContent("]");
-  server_.sendContent("");
-  if (!err.empty()) PCD_LOGW("web", "entity discovery: %s", err.c_str());
+  if (!ok || rows.empty()) {
+    if (err.empty()) err = "empty answer";
+    PCD_LOGW("web", "entity list: %s", err.c_str());
+    return false;
+  }
+  entCache_ = std::move(rows);
+  entCacheAt_ = millis();
+  PCD_LOGI("web", "entity list: %u entities in %u ms%s", (unsigned)entCache_.size(), (unsigned)(millis() - t0),
+           skipped ? " (some oversized entries skipped)" : "");
+  return true;
 }
 
 void WebUi::hStates() {

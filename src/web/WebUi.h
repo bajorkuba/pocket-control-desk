@@ -13,6 +13,7 @@
 #include <WebServer.h>
 
 #include <string>
+#include <vector>
 
 namespace pcd {
 
@@ -44,6 +45,12 @@ class WebUi {
   void hWifiScan();
   void hWifiStatus();
   void hEntities();
+  bool refreshEntityCache(std::string& error);
+  struct EntityRow {
+    std::string e, n, s, u, d;  // id, friendly name, state, unit, device class
+  };
+  std::vector<EntityRow> entCache_;  // PSRAM; web task only
+  uint32_t entCacheAt_ = 0;
   void hStates();
   void hActionTest();
   void hActionResult();

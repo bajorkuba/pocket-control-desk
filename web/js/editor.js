@@ -545,16 +545,20 @@ export class Editor {
     const list = h("div", { class: "entity-list" }, "Loading\u2026");
     const search = h("input", { type: "search", placeholder: "Search entities\u2026", autofocus: true });
     const m = modal("Choose an entity", h("div", {}, search, list));
+    let seq = 0;
     const load = debounce(async () => {
+      const mine = ++seq;
       try {
         const items = await this.app.entities(search.value, domain);
+        if (mine !== seq) return;  // a newer search is on its way
+        if (!Array.isArray(items)) throw new Error("The deck sent an incomplete entity list. Try again in a moment.");
         clear(list);
         if (!items.length) list.append(h("p", { class: "hint" }, "No matching entities."));
         for (const e of items.slice(0, 300))
           list.append(h("button", { class: "list-item", onclick: () => (pick(e.e), m.close()) }, h("code", {}, e.e), h("span", { class: "muted" }, e.n || ""),
             e.s !== undefined ? h("small", { class: "pill" }, String(e.s) + (e.u ? " " + e.u : "")) : null));
       } catch (err) {
-        clear(list).append(h("p", { class: "error" }, err.message));
+        if (mine === seq) clear(list).append(h("p", { class: "error" }, err.message));
       }
     }, 250);
     search.addEventListener("input", load);
