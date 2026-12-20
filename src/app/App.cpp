@@ -318,6 +318,8 @@ void App::onNfcTag(const std::string& uid, const std::string& type) {
 
 void App::configureBackends(const Config& cfg) {
   bool demo = cfg.settings.demo;
+  // Port A units need the Grove 5 V supply, which is off by default to save battery.
+  hal_.setPortPower(cfg.sensors.tof.enabled || cfg.sensors.nfc.enabled);
   sensors_.configure(cfg);
   // Home Assistant
   HaClient::Settings hs;

@@ -123,6 +123,7 @@ void SensorHub::applyPending(uint32_t now) {
 
 void SensorHub::run() {
   esp_task_wdt_add(nullptr);
+  vTaskDelay(pdMS_TO_TICKS(100));  // the units boot after Port A power comes on
   if (!busUp_) {
     busUp_ = Wire.begin(sda_, scl_, 400000);
     PCD_LOGI("sensors", "Port A I2C on SDA %d / SCL %d: %s", sda_, scl_, busUp_ ? "ok" : "FAILED");

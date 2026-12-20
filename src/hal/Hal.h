@@ -44,6 +44,9 @@ class Hal {
 
   void setBrightness(uint8_t pct);  // 0..100
   void displaySleep(bool sleep);
+  // 5 V on the Grove ports (Port A). Off by default to save battery; on while
+  // a Port A unit is enabled. UI task only (shares the internal I2C bus).
+  void setPortPower(bool on);
   bool displayAsleep() const { return asleep_; }
 
   void vibrate(bool on, uint8_t strength);
@@ -62,6 +65,7 @@ class Hal {
   void restart();
 
  private:
+  bool portPower_ = false;
   m5::Button_Class& btn(HwButton b);
   bool asleep_ = false, imu_ = false, rtc_ = false;
   uint8_t lastBrightness_ = 0xFF;

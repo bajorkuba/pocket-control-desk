@@ -15,7 +15,8 @@ Status: **compiled and host-tested; not yet run with the units attached.** Check
 * One unit: plug it into Port A.
 * Both units: Port A has one socket, so use a Grove hub (e.g. M5Stack Unit HUB). The units use different
   I2C addresses, so they share the bus.
-* Port A is I2C on GPIO 32 (SDA) / 33 (SCL). The deck only touches it when a unit is enabled.
+* Port A is I2C on GPIO 32 (SDA) / 33 (SCL). The deck only touches it, and only switches on its 5 V supply,
+  when a unit is enabled.
 * Units can be plugged in while the deck runs: a missing unit is re-checked every 5 s.
 * The NFC reader's field draws noticeable current while it polls (4× per second). For events, run the deck
   on USB power.

@@ -14,7 +14,7 @@ void Hal::begin() {
   cfg.internal_rtc = true;
   cfg.internal_spk = true;
   cfg.internal_mic = false;   // the deck does not use the microphone
-  cfg.output_power = false;   // Grove 5 V stays off (saves power)
+  cfg.output_power = false;   // Grove 5 V off unless a Port A unit is enabled (setPortPower)
   cfg.led_brightness = 0;
   M5.begin(cfg);
   // The ILI9342 panel is natively landscape (320x240, touch buttons below the
@@ -86,6 +86,13 @@ void Hal::setBrightness(uint8_t pct) {
   if (v == lastBrightness_) return;
   lastBrightness_ = v;
   M5.Display.setBrightness(v);
+}
+
+void Hal::setPortPower(bool on) {
+  if (on == portPower_) return;
+  portPower_ = on;
+  M5.Power.setExtOutput(on);
+  PCD_LOGI("hal", "Port A 5 V %s", on ? "on" : "off");
 }
 
 void Hal::displaySleep(bool sleep) {
