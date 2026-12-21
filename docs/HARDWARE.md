@@ -21,6 +21,19 @@
 | Battery | internal 500 mAh LiPo | `power.battery_mah` adapts runtime estimates to a larger compatible cell |
 | USB | USB-C, CH9102 USB-UART | flashing at 460800 baud, charging |
 
+### Larger battery (optional)
+
+- **M5Stack Battery Module 13.2 (1500 mAh)** fits under the Core2 and connects through the M-Bus header. According to
+  retailer descriptions, on the Core2 it needs **4 longer M3 hex socket screws (not included)** and the Core2's original
+  battery removed with its holder cut away. Take the screw lengths from M5Stack's
+  [stack screw length guide/calculator](https://docs.m5stack.com/en/guide/basics/stack_screw_length) for the combination
+  Core2 + Module13.2 + bottom. Check the product page before modifying anything.
+- Switch the deck off first (hold the power button 6 s) and unplug USB. Never screw a bare LiPo cell to M-Bus pins
+  and never puncture or bend a LiPo cell; a damaged cell can catch fire.
+- Simplest alternative without any modification: run the deck from a **USB-C power bank**.
+- After fitting a bigger battery, set *Device → Power → Battery capacity (mAh)* (`power.battery_mah`) in the configurator.
+  This changes only the runtime estimate; charging is controlled by the Core2's power chip, not by the firmware.
+
 **Do not confuse** with Core2 v1.0 (MPU6886, AXP192), Core2 v1.1 (AXP2101) or CoreS3 (ESP32-S3, different
 camera/IMU/PMIC). The firmware uses only M5Unified's board-independent APIs, so it also runs on v1.0/v1.1,
 but it is built and documented for v1.3.

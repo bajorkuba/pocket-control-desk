@@ -26,6 +26,12 @@ cd pocket-control-deck
 pio run -e core2            # first run downloads the pinned toolchain and libraries (~1 GB)
 ```
 
+This project keeps its own PlatformIO folder, `~/.platformio-pcd` (set by `core_dir` in `platformio.ini`),
+instead of the shared `~/.platformio`. Other ESP32 projects on the same computer (for example ones built from
+VS Code's PlatformIO extension) can install a different Arduino-ESP32 there without breaking this build. The
+first build downloads the toolchain into that folder once (a few minutes, ~1 GB). To use another folder, set
+the environment variable `PLATFORMIO_CORE_DIR`.
+
 All platform packages and libraries are pinned (see `platformio.ini` and docs/ARCHITECTURE.md). The build
 also runs `tools/build_web.py`, which regenerates icons, the embedded default configuration and the
 gzipped web configurator (Python standard library only).
