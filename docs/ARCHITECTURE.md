@@ -138,8 +138,8 @@ All tasks yield; the task watchdog is set to 30 s with panic-on-timeout (network
 
 ## Power
 
-`PowerPolicy` evaluates per frame: dim after N s, screen off after M s (display sleep + backlight off, CPU to
-80 MHz in HOME mode), optional deep sleep after K min (HOME mode, not on USB), Wi-Fi modem sleep in HOME
+`PowerPolicy` evaluates per frame: dim after N s, screen off after M s (display sleep + backlight off; the CPU
+stays at 240 MHz because an ESP32 PLL change drops Wi-Fi), optional deep sleep after K min (HOME mode, not on USB), Wi-Fi modem sleep in HOME
 mode, low/critical battery warnings (critical → deep sleep). **Lift-to-wake** polls the BMI270 every 200 ms
 while the screen is off (standby with Wi-Fi kept alive) — true IMU wake from deep sleep is *not* used
 because it is not verified that the BMI270 interrupt is routed to an RTC-capable wake pin on the Core2 v1.3;

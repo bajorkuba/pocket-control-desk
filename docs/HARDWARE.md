@@ -8,7 +8,7 @@
 
 | Item | Core2 v1.3 | How the firmware uses it |
 |---|---|---|
-| SoC | ESP32-D0WDQ6-V3, dual LX6 @ 240 MHz | UI on core 1, networking on core 0; 80 MHz while the screen is off (HOME) |
+| SoC | ESP32-D0WDQ6-V3, dual LX6 @ 240 MHz | UI on core 1, networking on core 0; always 240 MHz while Wi-Fi is in use (a change to 80/160 MHz stops the PLL and drops Wi-Fi) |
 | Flash / PSRAM | 16 MB / 8 MB | dual 4 MB OTA slots + 7.9 MB LittleFS; frame canvas, logs, large buffers in PSRAM |
 | Display | 2.0" 320×240 IPS, ILI9342C **or ILI9342E** | M5GFX 0.3.1 detects the variant at runtime (`Panel_ILI9342E` support needs ≥ 0.2.27) |
 | Touch | FT6336U capacitive, incl. the 3 button marks below the screen | screen area y < 240; rows y ≥ 240 are M5Unified BtnA/B/C |
@@ -56,8 +56,9 @@ No measurements exist yet. Procedure:
 | EVENT mode, screen on 70 %, Wi-Fi no power save, idle | 150–200 mA | _tbd_ |
 | HOME mode, screen on 70 %, modem sleep | 120–160 mA | _tbd_ |
 | Screen dimmed 12 % | −40…60 mA vs. on | _tbd_ |
-| Screen off, Wi-Fi modem sleep, 80 MHz, IMU polling | 35–60 mA | _tbd_ |
+| Screen off, Wi-Fi modem sleep, 240 MHz, IMU polling | higher than the old 80 MHz estimate (35–60 mA) | _tbd_ |
 | Deep sleep (touch wake) | < 5 mA (board-dependent) | _tbd_ |
 
-With 500 mAh, the estimates suggest ~3 h always-on in EVENT mode and a day or more of standby in HOME mode.
+With 500 mAh, the estimates suggest ~3 h always-on in EVENT mode. HOME standby is shorter than the former
+"a day or more" since 0.1.1 (CPU no longer slowed down); not measured.
 Update this table and `PROJECT_STATUS.md` after measuring.

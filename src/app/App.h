@@ -161,7 +161,6 @@ class App : public UiHost {
   PowerPolicy power_;
   BatteryEstimator battery_;
   ScreenState screen_ = ScreenState::On;
-  bool cpuSlow_ = false;
   std::atomic<bool> wifiPowerSave_{false};
   uint32_t lastBattery_ = 0, lastLowWarn_ = 0, lastImu_ = 0, lastLocal_ = 0;
   float imuLast_[3] = {0, 0, 0};

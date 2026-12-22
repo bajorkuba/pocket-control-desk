@@ -523,6 +523,7 @@ async function firmwarePanel(panel) {
     xhr.setRequestHeader("X-PCD-CSRF", "1");
     xhr.upload.onprogress = (e) => (prog.value = (e.loaded / e.total) * 100);
     xhr.onload = () => toast(xhr.status === 200 ? "Update installed - rebooting" : "Update failed: " + xhr.responseText, xhr.status === 200 ? "ok" : "error");
+    xhr.onerror = () => toast("Upload failed: connection to the deck lost. The old firmware is still in place - try again.", "error");
     xhr.send(fd);
   };
   const shot = h("img", { class: "screenshot", alt: "Device screen" });

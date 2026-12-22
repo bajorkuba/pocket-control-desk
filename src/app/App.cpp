@@ -709,18 +709,12 @@ void App::applyPower(uint32_t now) {
     if (d.screen == ScreenState::Off) {
       hal_.displaySleep(true);
       if (cfgUi_->settings.lockOnSleep) ui_.setLocked(true);
-      if (power_.mode() == PowerMode::Home && !cpuSlow_) {
-        setCpuFrequencyMhz(80);  // Wi-Fi keeps working at 80 MHz
-        cpuSlow_ = true;
-        PCD_LOGI("power", "screen off: CPU 80 MHz");
-      }
+      // The CPU stays at 240 MHz: on the ESP32, 240 and 80/160 MHz use different PLL settings, and a change stops
+      // the PLL that also clocks the radio. Wi-Fi then drops (BEACON_TIMEOUT) while it is in use.
+      PCD_LOGI("power", "screen off");
     } else {
-      if (cpuSlow_) {
-        setCpuFrequencyMhz(240);
-        cpuSlow_ = false;
-        PCD_LOGI("power", "screen on: CPU 240 MHz");
-      }
       if (screen_ == ScreenState::Off) {
+        PCD_LOGI("power", "screen on");
         hal_.displaySleep(false);
         ui_.fullRedraw();
       }

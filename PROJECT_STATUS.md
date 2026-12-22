@@ -1,12 +1,19 @@
 # PROJECT_STATUS — Pocket Control Deck
 
-_Last updated: 2026-12-20 · firmware 0.1.0 · config schema 1_
+_Last updated: 2026-12-22 · firmware 0.1.1 · config schema 1_
 
 ## Summary
 
 All six phases are implemented to "compiles + host-tested" level. Hardware testing has only just started
 (see *Hardware results*); everything else marked ✅ is compile-tested and, where possible, covered by host
 tests; hardware validation continues with the docs/TESTING.md checklist.
+
+## Change 2026-12-22: firmware 0.1.1, no CPU speed change with the screen
+* User log (Core2, 0.1.0): NFC scans read, then `read Timeout`, `connection refused`, `BEACON_TIMEOUT, rssi was 0`
+  right after `screen on/off: CPU 240/80 MHz`. ESP-IDF v5.5 `pm_impl.c`: "We can't switch between 240 and 80/160
+  without disabling PLL"; the PLL also clocks the radio. The CPU now stays at 240 MHz (HOME standby uses more power).
+* Web upload reports a lost connection instead of a progress bar that stays put.
+* Cause taken from the log and ESP-IDF source, **not yet confirmed on the deck**.
 
 ## Change 2026-12-22: NFC tag placeholders (TOP-OUT registration station)
 * `${uid}`, `${nfc_type}`, `${scan_id}` in NFC tag actions (`PlaceholderContext::vars`, expanded in
