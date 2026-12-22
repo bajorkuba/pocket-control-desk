@@ -192,6 +192,20 @@ TEST(rules_placeholders) {
   std::string empty = R"({"x":"${group:none}"})";
   CHECK(!expandActionPlaceholders(empty, ctx, &err));
   CHECK(err.find("nothing selected") != std::string::npos);
+  // named variables (NFC tag actions): inline and whole-value, nested objects, secrets untouched
+  PlaceholderContext nfc;
+  nfc.vars = {{"uid", "04A1B2C3D4E5F6"}, {"nfc_type", "NTAG213"}, {"scan_id", "pcd-0a1b2c3d-7"}};
+  std::string reg = R"({"type":"http","target":"topout","url":"/api/v1/scans","headers":{"Authorization":"Bearer ${secret:t}"},)"
+                    R"("body":{"uid":"${uid}","scan_id":"${scan_id}","note":"tag ${nfc_type}","event_id":null,"other":"${unknown}"}})";
+  CHECK(expandActionPlaceholders(reg, nfc, &err));
+  JsonDocument rd;
+  deserializeJson(rd, reg);
+  CHECK_EQ(rd["body"]["uid"].as<std::string>(), std::string("04A1B2C3D4E5F6"));
+  CHECK_EQ(rd["body"]["scan_id"].as<std::string>(), std::string("pcd-0a1b2c3d-7"));
+  CHECK_EQ(rd["body"]["note"].as<std::string>(), std::string("tag NTAG213"));
+  CHECK(rd["body"]["event_id"].isNull());
+  CHECK_EQ(rd["body"]["other"].as<std::string>(), std::string("${unknown}"));
+  CHECK_EQ(rd["headers"]["Authorization"].as<std::string>(), std::string("Bearer ${secret:t}"));
   // secrets are left for the network worker
   std::string sec = R"({"h":"Bearer ${secret:tok}"})";
   CHECK(expandActionPlaceholders(sec, ctx, &err));

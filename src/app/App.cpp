@@ -14,6 +14,7 @@
 
 #include "core/Log.h"
 #include "net/Http.h"
+#include "pcd/Rules.h"
 #include "web/WebUi.h"
 
 namespace pcd {
@@ -303,8 +304,22 @@ void App::onNfcTag(const std::string& uid, const std::string& type) {
   const std::string& act = tag ? tag->action : n.unknownAction;
   ActionType at = tag ? tag->actionType : n.unknownActionType;
   if (!act.empty()) {
-    if (isLocalAction(at)) uiCommands_.push(std::string(act));
-    else submitAux(at, act, "nfc/action");
+    if (isLocalAction(at)) {
+      uiCommands_.push(std::string(act));
+    } else {
+      // ${uid}, ${nfc_type} and ${scan_id} inside the action (e.g. an HTTP body sent to a registration
+      // server). scan_id is unique per scan and across reboots: random boot id + scan counter.
+      static const uint32_t bootId = esp_random();
+      static uint32_t scanSeq = 0;
+      char scanId[32];
+      snprintf(scanId, sizeof(scanId), "pcd-%08lx-%lu", (unsigned long)bootId, (unsigned long)++scanSeq);
+      PlaceholderContext ctx;
+      ctx.vars = {{"uid", uid}, {"nfc_type", type}, {"scan_id", scanId}};
+      std::string expanded = act;
+      std::string err;
+      if (expandActionPlaceholders(expanded, ctx, &err)) submitAux(at, expanded, "nfc/action");
+      else PCD_LOGW("sensors", "NFC action not sent: %s", err.c_str());
+    }
   }
   std::string label = tag && !tag->label.empty() ? tag->label : uid;
   bool known = tag != nullptr;

@@ -168,7 +168,8 @@ Entities not yet synchronised count as visible so the layout does not jump while
 Placeholders inside string values (resolved when the action runs):
 `"${value}"` slider/stepper value (stays a number), `"${option}"` chosen option, `"${group:rooms}"` selected
 chip values (array), `"${group:rooms.segments}"` concatenated chip segment ids, `${secret:name}` (resolved
-only by the network worker on the device).
+only by the network worker on the device). In NFC tag actions also `${uid}`, `${nfc_type}` and `${scan_id}`
+(see SENSORS.md).
 
 ## Example: a complete widget
 ```json

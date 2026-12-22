@@ -319,6 +319,7 @@ bool expandVariant(JsonVariant v, const PlaceholderContext& ctx, std::string* er
     std::string key = s.substr(open + 2, close - open - 2);
     if (key == "value" && ctx.hasValue) out += formatNumber(ctx.value, -1);
     else if (key == "option") out += ctx.option;
+    else if (auto var = ctx.vars.find(key); var != ctx.vars.end()) out += var->second;
     else out += s.substr(open, close - open + 1);  // e.g. ${secret:x} stays for the worker
     i = close + 1;
   }

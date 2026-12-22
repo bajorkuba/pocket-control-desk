@@ -3,6 +3,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,8 @@ std::string defaultActionFor(const Widget& w);
 //   "${group:NAME}"             selected chip values (JSON array)
 //   "${group:NAME.segments}"    concatenated chip segment ids (JSON array of numbers)
 //   "${option}"                 chosen select option value
+//   "${<name>}"                 named string variables from `vars`, e.g. for NFC tag actions:
+//                               ${uid} (tag UID, hex), ${nfc_type} (tag type), ${scan_id} (unique per scan)
 // Secrets ("${secret:NAME}") are deliberately NOT expanded here; that happens
 // in the network worker so secrets never pass through the UI or logs.
 struct PlaceholderContext {
@@ -57,6 +60,7 @@ struct PlaceholderContext {
   float value = 0;
   std::string option;
   std::function<bool(const std::string& group, bool segments, std::string& jsonArrayOut)> group;
+  std::map<std::string, std::string> vars;  // named string variables (inserted as text)
 };
 bool expandActionPlaceholders(std::string& actionJson, const PlaceholderContext& ctx, std::string* error);
 

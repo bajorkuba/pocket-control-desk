@@ -8,6 +8,13 @@ All six phases are implemented to "compiles + host-tested" level. Hardware testi
 (see *Hardware results*); everything else marked ✅ is compile-tested and, where possible, covered by host
 tests; hardware validation continues with the docs/TESTING.md checklist.
 
+## Change 2026-12-22: NFC tag placeholders (TOP-OUT registration station)
+* `${uid}`, `${nfc_type}`, `${scan_id}` in NFC tag actions (`PlaceholderContext::vars`, expanded in
+  `App::onNfcTag` before the action is queued); `scan_id` = random boot id + counter (unique across reboots).
+* Example `examples/configs/topout-registration.json` (Unit NFC → TOP-OUT device API, registration role) and
+  docs/SENSORS.md section. Host tests: `make -C test/native` → 66 cases, 540 checks, 0 failed (new checks in
+  `rules_placeholders`, new example in `config_examples_are_valid`). Not yet run with the Unit NFC attached.
+
 ## Hardware results (Core2 v1.3, from the user's photo, 2026-12-20)
 * ✅ Flashed from macOS with `pio run -e core2 -t upload`; boots; display orientation, fonts, status bar
   (profile chip, page dots, DEMO badge) and the setup screen with QR code render correctly.

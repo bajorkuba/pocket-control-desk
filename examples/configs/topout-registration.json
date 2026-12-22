@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "meta": { "name": "TOP-OUT NFC registration station", "description": "Unit NFC (U216) on Port A sends every wristband to a TOP-OUT NFC server (device API, registration role); the registration page fills in the UID. Set the server address below and store the device token as the secret topout_token. See docs/SENSORS.md, section TOP-OUT." },
+  "device": { "name": "TOP-OUT REG", "hostname": "pocketdeck", "timezone": "CET-1CEST,M3.5.0,M10.5.0/3" },
+  "power": { "mode": "event", "event": { "dim_after_s": 600, "off_after_s": 0, "wifi_power_save": false } },
+  "demo": { "enabled": false },
+  "backends": {
+    "http": [ { "id": "topout", "base_url": "http://192.168.50.10:8081", "headers": { "Authorization": "Bearer ${secret:topout_token}" } } ]
+  },
+  "sensors": {
+    "nfc": {
+      "enabled": true, "ha_tag_event": false, "repeat_ms": 2000,
+      "unknown_action": {
+        "type": "http", "target": "topout", "method": "POST", "url": "/api/v1/scans", "content_type": "application/json",
+        "body": { "device_id": "REG-M5", "event_id": null, "round_id": null, "scan_id": "${scan_id}", "uid": "${uid}", "firmware_version": "pcd-0.1.0" }
+      }
+    }
+  },
+  "active_profile": "topout",
+  "profiles": [
+    {
+      "id": "topout", "name": "TOP-OUT", "accent": "#22C55E",
+      "pages": [
+        { "id": "reg", "title": "Rejestracja", "icon": "info", "layout": "2x2",
+          "widgets": [
+            { "id": "tag", "type": "text", "x": 0, "y": 0, "w": 2, "h": 2, "label": "Przyłóż opaskę", "icon": "info", "entity": "local:nfc" }
+          ] }
+      ]
+    }
+  ]
+}

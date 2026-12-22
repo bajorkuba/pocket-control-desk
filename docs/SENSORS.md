@@ -88,6 +88,42 @@ More in `examples/home-assistant/nfc_tags.yaml`. Firing events over the WebSocke
 **administrator** user; with a non-admin token use per-tag actions (`ha`, `ha_script`) instead. Because the
 deck fires the event directly, the tag may not appear under *Settings → Tags*; the trigger works regardless.
 
+### Tag UID inside the action
+
+Tag actions (per-tag `action` and `unknown_action`) can use these placeholders in any string value; they are
+filled in when the tag is read:
+
+| Placeholder | Value |
+|---|---|
+| `${uid}` | tag UID, upper-case hex without separators (e.g. `04A2B3C4D5E680`) |
+| `${nfc_type}` | tag type reported by the reader (e.g. `NTAG213`) |
+| `${scan_id}` | unique id of this read (`pcd-<random boot id>-<counter>`), for servers that de-duplicate requests |
+
+### TOP-OUT NFC registration station (case study)
+
+The deck can act as the registration station of a [TOP-OUT NFC](https://github.com/bajorkuba/top-out-nfc)
+event: every wristband held to the Unit NFC is sent to the TOP-OUT server, whose registration page
+(`/register`) fills in the UID. Ready configuration: `examples/configs/topout-registration.json`.
+
+1. TOP-OUT panel → **Czytniki** → add a reader `REG-M5` with the role **Stacja rejestracyjna**; copy its token.
+2. Deck configurator: import the example (or copy its `backends.http` and `sensors.nfc` parts), set the server
+   address in *Backends → HTTP* (`topout`, e.g. `http://192.168.50.10:8081`) and store the token as the secret
+   **`topout_token`** (*Secrets*). Join the event Wi-Fi; Home Assistant is not needed (`ha_tag_event: false`).
+3. The `unknown_action` posts the TOP-OUT device-API scan request:
+   ```json
+   { "type": "http", "target": "topout", "method": "POST", "url": "/api/v1/scans", "content_type": "application/json",
+     "body": { "device_id": "REG-M5", "event_id": null, "round_id": null, "scan_id": "${scan_id}", "uid": "${uid}",
+               "firmware_version": "pcd-0.1.0" } }
+   ```
+   `device_id` must match the reader added in step 1.
+4. On the registration page choose the source **Stacja REG-M5**, type the child's nickname, pick the group and
+   hold the wristband to the deck.
+
+Notes: the deck shows `NFC: <UID>`; the child's name and "already assigned" messages appear on the registration
+page. Actions are never retried — if the Wi-Fi drops, hold the wristband again. Before the event, check that a
+wristband gives the same UID on the deck and on a boulder reader (TOP-OUT panel → Diagnostyka → Test odczytu
+NFC). Run the deck on USB power (the NFC field draws current while polling).
+
 ## 3. Hand-controlled particles in Resolume (case study)
 
 The deck offers two routes; use either or both.
